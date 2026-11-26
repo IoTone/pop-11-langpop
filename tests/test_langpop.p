@@ -3871,8 +3871,16 @@ lp_phrase_args('tran', true) -> (ok, secs, sit, say);
 check('a misspelt scenario is refused, not widened to all', ok, false);
 lp_phrase_args('1', true) -> (ok, secs, sit, say);
 check('a clock of one second is refused', ok, false);
+lp_phrase_args('Train SAY', true) -> (ok, secs, sit, say);
+check('capitals are accepted', {% ok, sit, say %}, {^true train ^true});
 lp_phrase_args('train', false) -> (ok, secs, sit, say);
 check('an untimed round has no clock', secs, false);
+
+5000 -> lp_limit_ms;
+check('the clock line shows whole seconds and a bar',
+      lp_clock_text(3200), '  4 s  ####.');
+check('and an empty bar at zero', lp_clock_text(0), '  0 s  .....');
+false -> lp_limit_ms;
 
 ;;; THE CLOCK.  The keyboard is stood in for, slowly.
 lvars realread3 = lp_readline, typed_ans = false, slow_ms = 0, ph_before;

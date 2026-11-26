@@ -4955,8 +4955,10 @@ define lp_drill(item, ch) -> done;
         endif;
         if line == termin then false -> done; lp_undo_stop(); return endif;
         lp_norm(line) -> typed;
-        ;;; An answer that arrived, but after the deadline.
-        if lp_limit_ms and lp_answer_ms(t0, i0) > lp_limit_ms then
+        ;;; An answer that arrived, but after the deadline.  Wall clock, as the
+        ;;; terminal's clock is: lp_answer_ms excuses a minute's pause as an
+        ;;; interruption, which would excuse a 60-second limit entirely.
+        if lp_limit_ms and lp_now_ms() - t0 > lp_limit_ms then
             true -> late; quitloop
         endif;
 
@@ -5030,7 +5032,9 @@ define lp_drill(item, ch) -> done;
         ;;; well have known.  What they did not have was time.
         lp_record(item, ch, 1, "wrong", lp_limit_ms);
         "late" -> lp_last_outcome; lp_limit_ms -> lp_last_ms;
-        printf('\n  %p  It is %p.\n', [% lp_line('timeup'), shown %]);
+        lvars tu = lp_line('timeup');
+        if tu = '' then 'Time.' -> tu endif;
+        printf('\n  %p  It is %p.\n', [% tu, shown %]);
         ;;; The read was abandoned with the student possibly part-way
         ;;; through typing, and what they typed is still waiting in the
         ;;; terminal.  Left alone it would become the answer to the NEXT
@@ -6558,10 +6562,12 @@ enddefine;
 ;;; Nothing is kept for it: the journal already says what happened.
 define lp_phrase_pick(items, n) -> out;
     lvars items, n, out = [], last = newproperty([], 64, false, "perm"),
-          e, i, rank = newproperty([], 64, 0, "perm");
+          e, i, rank = newproperty([], 64, 0, "perm"),
+          asked = newproperty([], 64, 0, "perm");
     for e in lp_journal do
         ;;; Newest first, so the first sighting is the latest answer.
         unless last(e(1)) then e(4) -> last(e(1)) endunless;
+        asked(e(1)) + 1 -> asked(e(1));
     endfor;
     for i in items do
         if not(last(i)) then 1
@@ -6574,8 +6580,8 @@ define lp_phrase_pick(items, n) -> out;
         lvars best = false, ba;
         for i in items do
             if not(best) or rank(i) < rank(best)
-            or (rank(i) = rank(best) and lp_asked(i) < ba) then
-                i -> best; lp_asked(i) -> ba;
+            or (rank(i) = rank(best) and asked(i) < ba) then
+                i -> best; asked(i) -> ba;
             endif;
         endfor;
         quitunless(best);
@@ -6610,6 +6616,7 @@ define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
     until rest = '' do
         lp_split2(rest) -> (w, a2);
         a2 -> rest;
+        lp_lower(w) -> w;
         strnumber(w) -> n;
         if n and timed and isinteger(n) then
             if n < ATTACK_MIN or n > ATTACK_MAX then
@@ -6628,10 +6635,13 @@ define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
 enddefine;
 
 define lp_phrase_round(secs, sit, say);
-    lvars secs, sit, say, items = lp_phrase_items(sit), item, n = 0, nright = 0,
+    lvars secs, sit, say, items, item, n = 0, nright = 0,
           nlate = 0, nwrong = 0, nskip = 0, rights = [], missed = [], q, t, l;
     dlocal lp_phase = "practice", lp_allow_later = false,
            lp_phrase_say = say, lp_limit_ms = (secs and secs * 1000);
+    ;;; After the direction is set: whether a phrase can be asked depends
+    ;;; on which way, and a phrase that cannot would end the round.
+    lp_phrase_items(sit) -> items;
     if items == [] then
         printf('  No phrases to practise%p.\n',
                [% if sit then ' in ' <> (sit sys_>< '') else '' endif %]);
@@ -7897,6 +7907,7 @@ define lp_help();
     printf('  :progress        the last four weeks, a mark a day, and the trend\n');
     printf('  :drill           practise what :status says is slow -- unscored, timed\n');
     printf('  :phrases         practise phrases for a situation, with no course to follow\n');
+    printf('                   (add say or understand to choose the direction)\n');
     printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
     printf('  :place           find out where you are, instead of guessing\n');
     printf('  :oops            that answer was an accident -- ask me again later\n');
