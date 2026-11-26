@@ -69,7 +69,7 @@ enddefine;
 ;;; ------------------------------------------------------------- the door
 check('ping', result('ping', false), 'pong');
 check_true('methods are listable',
-           length(result('langpop/methods', false)) == 23);
+           length(result('langpop/methods', false)) == 27);
 check_true('and the list names them, not just counts them',
            member('langpop/card.render',
                   [% explode(result('langpop/methods', false)) %]) /== false);
@@ -1780,6 +1780,144 @@ check_true('status before any answer is a reply', ust('result') and true);
 check('with the consistency block where it belongs',
       ust('result')('consistency')('days_worked'), 0);
 check('and a goal nobody has been asked for', ust('result')('goal_assumed'), true);
+
+;;; ------------------------------------ phrases by scenario, and the clock
+;;; The other door to :phrases and :attack.  What a client that is not
+;;; the TUI must be able to rely on: the round is the server's, the
+;;; deadline is the server's, the delay taken off it is one the server
+;;; measured and capped, and none of it moves a belief.
+result('langpop/register', jsonrpc_obj([% 'student_id', 'phraser',
+                                          'language', 'en' %])).erase;
+vars ta_psid = result('langpop/session.open',
+                   jsonrpc_obj([% 'student_id', 'phraser' %]))('session_id');
+define ta_psess(); lp_sessions(consword(ta_psid)) enddefine;
+;;; The key of the question in flight, read off the session: the wire
+;;; never carries it, so the test goes round the back.
+define ta_pkey(); hd(ta_psess()(11)(3)) enddefine;
+;;; As though the question had been sent `ms` ago.
+define ta_page(ms); lvars ms; ta_psess()(4) - ms -> ta_psess()(4) enddefine;
+define ta_pp(more) -> o;
+    lvars more, o = jsonrpc_obj([% 'session_id', ta_psid, dl(more) %]);
+enddefine;
+
+vars ta_plist = result('langpop/phrases', ta_pp([]));
+check_true('the scenarios are listed',
+           length(ta_plist('scenarios')) >= 7 and ta_plist('scenarios')(1)('name') = 'basics');
+check('with how many phrases each holds', ta_plist('scenarios')(1)('phrases'), 6);
+check('English learners say it by default', ta_plist('default_direction'), 'say');
+check('eight seconds by default', ta_plist('default_limit_ms'), 8000);
+check('and no round yet', ta_plist('round'), json_null);
+
+check('next before start is refused', errcode('langpop/phrases.next', ta_pp([])), -32602);
+check('a misspelt scenario is refused, not widened to all',
+      errcode('langpop/phrases.start', ta_pp(['scenario' 'tran'])), -32602);
+check('a clock under the floor is refused',
+      errcode('langpop/phrases.start', ta_pp(['scenario' 'train' 'limit_ms' 500])), -32602);
+check('and a direction that is neither',
+      errcode('langpop/phrases.start', ta_pp(['direction' 'sideways'])), -32602);
+
+vars ta_prnd = result('langpop/phrases.start',
+                 ta_pp(['scenario' 'Train' 'limit_ms' 4000]))('round');
+check('a round of the trains', ta_prnd('scenario'), 'train');
+check('all six of them', ta_prnd('size'), 6);
+check('to be said', ta_prnd('direction'), 'say');
+check('not done', ta_prnd('done'), false);
+
+;;; 1: right, and in time.
+vars ta_pq1 = result('langpop/phrases.next', ta_pp([]));
+check('the question carries its deadline', ta_pq1('limit_ms'), 4000);
+check('and asks to be acknowledged', ta_pq1('acknowledge'), true);
+check('it is practice', ta_pq1('phase'), 'practice');
+check('four sentences to choose from', length(ta_pq1('options')), 4);
+check_true('the instruction is the say-it one',
+           issubstring('SAY IT', ta_pq1('task')) and true);
+vars ta_psh = result('langpop/shown', ta_pp(['item' ^(ta_pq1('item'))]));
+check('the acknowledgement is taken', ta_psh('accepted'), true);
+check_true('and credits a delay that was real', ta_psh('delay_credit_ms') < 1500);
+check('once only', result('langpop/shown', ta_pp(['item' ^(ta_pq1('item'))]))('accepted'), false);
+vars ta_pa1 = result('langpop/answer', ta_pp(['item' ^(ta_pq1('item')) 'answer' ^(ta_pkey())]));
+check('right inside the limit is right', {% ta_pa1('correct'), ta_pa1('late') %}, {^true ^false});
+check('and the round counts it', ta_pa1('round')('right'), 1);
+check('as practice', ta_pa1('phase'), 'practice');
+
+;;; 2: a right answer, six seconds on.  The delay is capped, so sitting
+;;; on the acknowledgement buys a second and a half and no more.
+vars ta_pq2r = result('langpop/phrases.next', ta_pp([]));
+ta_page(6000);
+vars ta_psh2 = result('langpop/shown', ta_pp(['item' ^(ta_pq2r('item'))]));
+check('a long delay is capped', {% ta_psh2('capped'), ta_psh2('delay_credit_ms') %}, {^true 1500});
+vars ta_pa2r = result('langpop/answer', ta_pp(['item' ^(ta_pq2r('item')) 'answer' ^(ta_pkey())]));
+check('a RIGHT answer after the deadline is late and wrong',
+      {% ta_pa2r('late'), ta_pa2r('correct'), ta_pa2r('outcome') %}, {^true ^false 'wrong'});
+check('it costs the whole limit', ta_pa2r('latency_ms'), 4000);
+check('and says what the sentence was', isstring(ta_pa2r('expected')), true);
+check('journalled wrong, as practice, at the limit',
+      {% lp_journal(1)(4), lp_jphase(lp_journal(1)), lp_journal(1)(5) %},
+      {wrong practice 4000});
+
+;;; 3: 4.5 seconds from send to answer, one of them in transit.  The
+;;; measured delay is what makes this in time.
+vars ta_pq3r = result('langpop/phrases.next', ta_pp([]));
+ta_page(1000);
+result('langpop/shown', ta_pp(['item' ^(ta_pq3r('item'))])).erase;
+ta_page(3500);
+vars ta_pa3r = result('langpop/answer', ta_pp(['item' ^(ta_pq3r('item')) 'answer' ^(ta_pkey())]));
+check('the round trip is taken off', {% ta_pa3r('correct'), ta_pa3r('late') %}, {^true ^false});
+check_true('and the reply says how much', ta_pa3r('delay_credit_ms') >= 1000
+           and ta_pa3r('delay_credit_ms') < 1500);
+check_true('the time recorded is the student\'s, not the wire\'s',
+           ta_pa3r('latency_ms') >= 3500 and ta_pa3r('latency_ms') < 4000);
+
+;;; 4: the same 4.5 seconds from a client that never acknowledged.
+vars ta_pq4 = result('langpop/phrases.next', ta_pp([]));
+ta_page(4500);
+vars ta_pa4 = result('langpop/answer', ta_pp(['item' ^(ta_pq4('item')) 'answer' ^(ta_pkey())]));
+check('no acknowledgement, no credit: timed from the send', ta_pa4('late'), true);
+
+;;; 5: the client's own clock ran out, and it says so.
+vars ta_pq5 = result('langpop/phrases.next', ta_pp([]));
+vars ta_pa5 = result('langpop/answer', ta_pp(['item' ^(ta_pq5('item')) 'action' 'timeout']));
+check('a timeout is late, on the client\'s word', {% ta_pa5('late'), ta_pa5('recorded') %}, {^true ^true});
+check('three late now', ta_pa5('round')('late'), 3);
+
+;;; 6: later is refused, and walking away is late.
+check('nor is oops, mid-round',
+      errcode('langpop/answer', ta_pp(['action' 'oops'])), -32602);
+vars ta_pq6 = result('langpop/phrases.next', ta_pp([]));
+check('later is not offered in a round',
+      errcode('langpop/answer', ta_pp(['item' ^(ta_pq6('item')) 'action' 'later'])), -32602);
+vars ta_pjn6 = length(lp_journal);
+vars ta_pend = result('langpop/phrases.next', ta_pp([]));
+check('asking for the next without answering is not a way out',
+      length(lp_journal), ta_pjn6 + 1);
+check('the round is over', {% ta_pend('item'), ta_pend('round')('done') %}, {^json_null ^true});
+check('two right, four late', {% ta_pend('round')('right'), ta_pend('round')('late') %}, {2 4});
+check('the missed phrases are named', length(ta_pend('round')('missed')), 4);
+check_true('with their text', isstring(ta_pend('round')('missed')(1)('text')));
+check_true('and the quickest right time', isnumber(ta_pend('round')('quickest_ms')));
+
+;;; Nothing in a round is the ladder's business.
+check('no phrase belief moved', lp_bel(consword(ta_pq1('item')), "read"), 0.0);
+check('a timeout with nothing in flight is refused',
+      errcode('langpop/answer', ta_pp(['item' ^(ta_pq1('item')) 'action' 'timeout'])), -32602);
+
+;;; An untimed round: no deadline, nothing to acknowledge.
+vars ta_pru = result('langpop/phrases.start',
+                  ta_pp(['scenario' 'hotel' 'direction' 'understand']))('round');
+check('no clock', ta_pru('limit_ms'), json_null);
+vars ta_pqu = result('langpop/phrases.next', ta_pp([]));
+check('nothing to acknowledge', {% ta_pqu('limit_ms'), ta_pqu('acknowledge') %}, {^json_null ^false});
+check('and an acknowledgement credits nothing',
+      result('langpop/shown', ta_pp(['item' ^(ta_pqu('item'))]))('accepted'), false);
+ta_page(90000);
+vars ta_pau = result('langpop/answer', ta_pp(['item' ^(ta_pqu('item')) 'answer' ^(ta_pkey())]));
+check('a slow right answer is simply right', ta_pau('correct'), true);
+check('what was missed in the last round does not leak into this one',
+      ta_pau('round')('late'), 0);
+;;; An ordinary question after a round is an ordinary question.
+vars ta_pqo = result('langpop/next', ta_pp([]));
+check_true('next is not practice', ta_pqo('phase') /= 'practice');
+check('and has no deadline', ta_psess()(16), false);
 
 jsonrpc_close(client); jsonrpc_close(server);
 sysobey('rm -rf ' <> tmpdir);

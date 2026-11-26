@@ -468,6 +468,10 @@ never been asked, then what has been asked least. It ends with the score,
 the quickest and middle time of the right answers, and the phrases to do
 again; when every one was in time it suggests two seconds less.
 
+**Over the protocol** the same round is `langpop/phrases.start` and
+`langpop/phrases.next`, and the deadline is enforced by the server with the
+network delay it measured taken off — see [The protocol](#the-protocol).
+
 **Nothing in a round touches the ladder.** Answers are journalled in the
 `practice` phase, as `:drill` is: no belief moves, no review is scheduled,
 no criterion changes. Failing at four seconds says something about four
@@ -2462,7 +2466,11 @@ shim. `--port N` for TCP, nothing for stdio.
 | `langpop/session.open` / `session.close` | a session is a row, not a process |
 | `langpop/plan` | what is ready now, and why that order |
 | `langpop/next` | the question — **and not its answer**. With `practice: true`, one of the items `:status` names as slow or missed instead; the reply carries `phase: "practice"` and the `limit_ms` it is held to, and its answer is recorded but moves nothing |
-| `langpop/answer` | the judging, which stays on this side |
+| `langpop/answer` | the judging, which stays on this side. In a timed phrase round `action: "timeout"` gives the question up as late |
+| `langpop/phrases` | the scenarios this language has phrases for and how many each holds, the round size, the default direction, and the default, least and most `limit_ms` |
+| `langpop/phrases.start` | begin a phrase round: `scenario` (none: all of them), `direction` (`say` or `understand`), `limit_ms` (none: no clock). The server picks the phrases and keeps the score |
+| `langpop/phrases.next` | the next question of the round, with its `limit_ms` and `acknowledge: true` when it has a clock; `item: null` and the summary in `round` when the round is over |
+| `langpop/shown` | "the question is on the screen now": the server credits the delay it measured since it sent the question, up to 1.5 s, once per question |
 | `langpop/explain` | the derivation: prerequisites, provenance, belief |
 | `langpop/progress` | the last four weeks: `text` (the lines `:progress` prints) and `days` (answers, right, minutes, typical time, a day each) |
 | `langpop/status` | the level's exit criteria, measured. Each measured criterion carries `to_work_on` (the items whose latest review was slow or wrong, with form, outcome and time) and `not_reviewed` |
@@ -2493,6 +2501,43 @@ client that could send `latency_ms: 1` would make the speed half of each one
 worthless. The reply says which clock was used (`latency_source: "server"`),
 and the client's own figure is a fallback for a caller that never asked a
 question — a batch import, a test.
+
+**A deadline is the server's too, less the delay the server measured.** A
+phrase round started with `limit_ms` is the time attack: an answer that is
+not in by the deadline is recorded wrong at the limit, whether or not it
+was right. A phone is not a terminal, though — the question takes time to
+arrive and be drawn, and at four seconds a phrase half a second of network
+is an eighth of the test. The client's own stopwatch cannot be the fix, for
+the reason above. So the client says *when* and the server does the
+measuring:
+
+```
+client                                server
+  | -- langpop/phrases.next -------->  |   clock starts at the send
+  | <------- question, limit_ms ------ |
+  |  (draws it)                        |
+  | -- langpop/shown --------------->  |   delay = now - send, capped at 1500 ms
+  |  (student thinks)                  |
+  | -- langpop/answer -------------->  |   time = now - send - delay
+```
+
+The time from the send to the acknowledgement arriving is one whole round
+trip plus the drawing, and the answer's trip back is the one the
+acknowledgement already made, so what is left is the time the student had
+the question in front of them. A client that sat on the acknowledgement
+would be buying thinking time, which is why the credit is capped and given
+once: an honest delay is under the cap, and a dishonest one gains at most
+a second and a half. A client that never acknowledges is timed from the
+send. The answer's reply carries `late`, `delay_credit_ms`, the
+`latency_ms` that was recorded and the round so far.
+
+Two more things close the remaining doors. Asking for the next question
+without answering a timed one records it as late, so a question cannot be
+looked at for free. And `action: "timeout"` is taken at the client's word,
+because it is an admission and not a claim: the only thing it can do to
+the record is make it worse. That is what a client sends when its own
+on-screen countdown reaches zero. The reference client (`./langpop client`)
+does all of this for `:phrases` and `:attack`.
 
 The one clock the client *does* own is the sitting: `:time` says how long
 this session has run and how many questions were answered in it. That is not

@@ -113,9 +113,14 @@ define lp_new_session(student) -> sid;
     ;;; Slot 14 is lp_recent, the last few items answered, which keeps a
     ;;; just-missed item from being asked again straight away.  Queue
     ;;; state, swapped in and out with slots 6-8 and for their reason.
+    ;;;
+    ;;; Slot 15 is A PHRASE ROUND, or false: see lp_m_phrases_start.
+    ;;; Slot 16 is THE DEADLINE of the question in flight, {limit_ms
+    ;;; credit_ms}, or false for a question with no clock.  The credit
+    ;;; is false until langpop/shown has been heard for this question.
     {% student, lp_now_ms(), false, 0, false,
        [], 0, newproperty([], 32, 0, "perm"), false, "learn", false,
-       false, false, [] %}
+       false, false, [], false, false %}
         -> lp_sessions(consword(sid));
 enddefine;
 
@@ -640,6 +645,8 @@ define lp_m_next(msg) -> res;
     ch -> s(9);
     phase -> s(10);
     {% shape, prompt, answer, options %} -> s(11);
+    ;;; An ordinary question has no deadline, whatever was asked before.
+    false -> s(16);
     ;;; A listening question's `prompt` is a PATH and not something to
     ;;; print: showing it would not give the answer away, but a client
     ;;; that rendered it as a glyph would be showing the student a
@@ -672,6 +679,8 @@ define lp_m_next(msg) -> res;
                    'belief', lp_bel(item, ch) %]) -> res;
 enddefine;
 
+vars procedure lp_round_note, lp_round_json;
+
 ;;; The judging, which stays here for the same reason the answer does.
 define lp_m_answer(msg) -> res;
     lvars msg, res, s = lp_need_session(msg),
@@ -688,6 +697,13 @@ define lp_m_answer(msg) -> res;
     lvars act = lp_param(msg, 'action');
     if act then (act sys_>< '') -> act endif;
 
+    ;;; Not in the middle of a phrase round: the round has counted the
+    ;;; answer, and a take-back would requeue the phrase as a scored
+    ;;; question, which is the one thing a round promises not to do.
+    if act = 'oops' and s(15) and s(15)(4) /== [] then
+        lp_err(LP_E_PARAMS, 'oops is not offered in a phrase round') -> res;
+        return;
+    endif;
     if act = 'oops' then
         unless lp_aid("oops") then
             lp_err(LP_E_PARAMS, 'oops is switched off for this student') -> res;
@@ -721,6 +737,24 @@ define lp_m_answer(msg) -> res;
         lp_err(LP_E_ITEM, 'no such item: ' <> (item sys_>< '')) -> res; return
     endunless;
 
+    ;;; Is this the answer to a phrase-round question?  Decided once, here.
+    lvars inround = s(15) and s(3) == item and s(10) == "practice"
+                    and s(15)(4) /== [] and hd(s(15)(4)) == item;
+    if act = 'later' and inround then
+        lp_err(LP_E_PARAMS, 'later is not offered in a phrase round') -> res;
+        return;
+    endif;
+    ;;; `timeout`: the client's own clock ran out and it is saying so.
+    ;;; Taken at its word, because it is an admission and not a claim --
+    ;;; the only thing it can do to the record is make it worse.
+    lvars gaveup = false;
+    if act = 'timeout' then
+        unless inround and s(16) then
+            lp_err(LP_E_PARAMS, 'timeout: no timed question is in flight') -> res;
+            return;
+        endunless;
+        true -> gaveup; false -> act; '' -> given;
+    endif;
     if act = 'later' then
         unless lp_aid("later") then
             lp_err(LP_E_PARAMS, 'later is switched off for this student') -> res;
@@ -750,7 +784,7 @@ define lp_m_answer(msg) -> res;
         return;
     endif;
     unless act == false or act = '' or act = 'answer' then
-        lp_err(LP_E_PARAMS, 'answer: action must be later, oops or answer') -> res;
+        lp_err(LP_E_PARAMS, 'answer: action must be later, oops, timeout or answer') -> res;
         return;
     endunless;
     unless isstring(given) then
@@ -776,6 +810,16 @@ define lp_m_answer(msg) -> res;
     lvars timed = false, asked = s(3) == item;
     if asked and s(4) > 0 then lp_now_ms() - s(4) -> timed endif;
     lvars used = timed or latency or 0;
+    ;;; A DEADLINE, if this question was asked with one.  The clock is
+    ;;; ours, as it is everywhere; what is taken off it is the delay WE
+    ;;; measured between sending the question and hearing it was on the
+    ;;; screen (langpop/shown), capped -- see lp_m_shown.
+    lvars dline = inround and s(16), late = false, credit = 0;
+    if dline and timed then
+        dline(2) or 0 -> credit;
+        max(0, timed - credit) -> used;
+        if gaveup or used > dline(1) then true -> late; dline(1) -> used endif;
+    endif;
     ;;; The channel the question IN FLIGHT was asked on -- and only when
     ;;; the item matches.  The first version read s(9) whenever it was
     ;;; set, so a client answering some other item inherited the last
@@ -801,6 +845,8 @@ define lp_m_answer(msg) -> res;
     endif;
     lp_norm(given sys_>< '') -> typed;
     member(typed, answer) and true -> correct;
+    ;;; Late is late whether the answer was right or not.
+    if late then false -> correct endif;
     ;;; Which of the four this was.  A client says "I do not know" by
     ;;; sending an empty answer, which is the same gesture the TUI reads
     ;;; as an empty line -- and it is worth more than a guess, so it gets
@@ -818,7 +864,7 @@ define lp_m_answer(msg) -> res;
     ;;;
     ;;; Once per item, which is what s(5) remembers -- a client that
     ;;; sends the same near-miss twice gets it recorded the second time.
-    if lp_aid("slip") and not(correct) and not(other)
+    if lp_aid("slip") and not(correct) and not(other) and not(dline)
     and typed /= '' and typed /= '?'
     and lp_slip(typed, answer) and s(5) /== item then
         item -> s(5);
@@ -841,6 +887,8 @@ define lp_m_answer(msg) -> res;
         lp_count_near(item, typed) -> kslip
     endif;
     if     correct              then "right" -> outcome
+    ;;; Wrong, and not a skip: see lp_limit_ms in langpop.p.
+    elseif late                 then "wrong" -> outcome; false -> other
     elseif typed = '' or typed = '?' then "skip" -> outcome; false -> other
     elseif other or kslip       then "near"  -> outcome
     else                             "wrong" -> outcome
@@ -866,9 +914,24 @@ define lp_m_answer(msg) -> res;
     ;;; reply says so -- the rule lives in the engine so both doors
     ;;; behave the same way, exactly as the hear interleave does.
     lvars moved = lp_advance();
+    ;;; The round's own count, and the question out of its queue.
+    lvars rnd = false;
+    if inround then
+        lp_round_note(s(15), item, if late then "late" else outcome endif, used);
+        s(15) -> rnd;
+        false -> s(16);
+    endif;
     lp_q_out(s);
     lp_save();
     jsonrpc_obj([% 'item', lp_jkey(item),
+                   ;;; A round's question says how the round stands, and
+                   ;;; the last one carries the summary.
+                   if rnd then
+                       'late', late,
+                       'limit_ms', if dline then dline(1) else json_null endif,
+                       'delay_credit_ms', credit,
+                       'round', lp_round_json(rnd)
+                   endif,
                    'correct', correct,
                    ;;; correct stays a plain boolean for a client that
                    ;;; only wants to know whether to move on; outcome is
@@ -876,6 +939,9 @@ define lp_m_answer(msg) -> res;
                    'outcome', lp_jkey(outcome),
                    'recorded', true,
                    'reply', if correct then lp_line('praise')
+                            elseif late then
+                                if lp_line('timeup') = '' then 'Time.'
+                                else lp_line('timeup') endif
                             elseif outcome == "skip" then lp_line('skip')
                             elseif other then lp_line('almost')
                             else lp_line('wrong') endif,
@@ -920,6 +986,239 @@ define lp_m_answer(msg) -> res;
                    'phase', lp_jkey(aphase),
                    'latency_source', if timed then 'server' else 'client' endif,
                    'tier', 1 %]) -> res;
+enddefine;
+
+;;; ------------------------------------------------- phrases by scenario
+;;; THE OTHER DOOR TO :phrases AND :attack (langpop.p, "phrases by
+;;; scenario").  A round is ten phrases of one scenario, asked one way,
+;;; unscored; with `limit_ms` it is the time attack.
+;;;
+;;;     langpop/phrases        the scenarios, and the numbers a round uses
+;;;     langpop/phrases.start  choose scenario, direction and clock
+;;;     langpop/phrases.next   the next question of the round
+;;;     langpop/shown          "it is on the screen now" -- see below
+;;;     langpop/answer         as ever; `action: "timeout"` gives up
+;;;
+;;; THE ROUND LIVES HERE, in slot 15, and not in the client, for the
+;;; reason the answer does: which ten, in what order, how many were late
+;;; and what the score was are all things a client could otherwise say
+;;; whatever it liked about.
+;;;
+;;;     {scenario say limit_ms todo size right late wrong skip
+;;;      right_times missed}
+;;;
+;;; THE DEADLINE, AND WHAT IS TAKEN OFF IT.  A phone is not a terminal:
+;;; the question takes time to arrive and to be drawn, and the answer
+;;; takes time to come back.  Timed from our send to our receive, a
+;;; student on a slow connection has less time than one on a fast one --
+;;; at four seconds a phrase, half a second of network is an eighth of
+;;; the test.  But the fix cannot be the client's own stopwatch, which
+;;; is a claim (lp_m_next says why).
+;;;
+;;; So the client says WHEN, and we do the measuring.  The moment the
+;;; question is on the screen it calls langpop/shown; the time from our
+;;; send to that arriving is one whole round trip plus the drawing, and
+;;; it is taken off the answer's time.  The answer's own trip back is
+;;; the one the acknowledgement already made, so what is left is the
+;;; time the student had the question in front of them.
+;;;
+;;; A client that sat on the acknowledgement would be buying thinking
+;;; time, so the credit is CAPPED (SHOWN_CAP_MS): honest delays are
+;;; under it, and a dishonest one gains at most that.  It is given once
+;;; per question, and a client that never sends it is timed from the
+;;; send, as every other question is.
+lconstant SHOWN_CAP_MS = 1500;
+
+define lp_round_note(r, item, outcome, ms);
+    lvars r, item, outcome, ms;
+    if r(4) /== [] and hd(r(4)) == item then tl(r(4)) -> r(4) endif;
+    if outcome == "right" then r(6) + 1 -> r(6); r(10) <> [^ms] -> r(10)
+    elseif outcome == "late" then r(7) + 1 -> r(7)
+    elseif outcome == "skip" then r(9) + 1 -> r(9)
+    else r(8) + 1 -> r(8) endif;
+    unless outcome == "right" then r(11) <> [^item] -> r(11) endunless;
+enddefine;
+
+define lp_round_json(r) -> o;
+    lvars r, o, asked = r(6) + r(7) + r(8) + r(9), done = r(4) == [],
+          l = syssort(r(10), nonop <), i, lo, hi;
+    lp_phrase_defaults() -> (, , lo, hi);
+    jsonrpc_obj([% 'scenario', if r(1) then lp_jkey(r(1)) else json_null endif,
+                   'direction', if r(2) then 'say' else 'understand' endif,
+                   'limit_ms', r(3) or json_null,
+                   'size', r(5),
+                   'asked', asked,
+                   'right', r(6), 'late', r(7), 'wrong', r(8), 'skipped', r(9),
+                   'done', done,
+                   ;;; The rest is the summary, and waits for the end.
+                   if done then
+                       'quickest_ms', if l == [] then json_null else hd(l) endif,
+                       'median_ms', if l == [] then json_null
+                                    else l((length(l) + 1) div 2) endif,
+                       'missed', lp_vec([% for i in r(11) do
+                           jsonrpc_obj([% 'item', lp_jkey(i),
+                                          'text', lp_jkey(lp_any_form(i)),
+                                          'gloss', lp_jkey(lp_gloss_of(i,
+                                              if lp_ilang(i) == "ja" then "en"
+                                              else "ja" endif) or '') %])
+                           endfor %]),
+                       ;;; What the TUI says after a clean round: two
+                       ;;; seconds less, down to the floor.
+                       'suggest_limit_ms',
+                           if r(3) and r(11) == [] and r(3) > 3000
+                           then max(lo * 1000, r(3) - 2000) else json_null endif
+                   endif %]) -> o;
+enddefine;
+
+define lp_m_phrases(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), st, size, secs, lo, hi;
+    returnif(lp_is_err(s))(s -> res);
+    lp_phrase_defaults() -> (size, secs, lo, hi);
+    jsonrpc_obj([% 'language', lp_jkey(lp_lang),
+                   'scenarios', lp_vec([% for st in lp_phrase_situations() do
+                       jsonrpc_obj([% 'name', lp_jkey(st),
+                                      'phrases', length(lp_phrase_items(st)) %])
+                       endfor %]),
+                   'phrases', length(lp_phrase_items(false)),
+                   'round_size', size,
+                   'default_direction', if lp_lang == "en" then 'say'
+                                        else 'understand' endif,
+                   'default_limit_ms', secs * 1000,
+                   'min_limit_ms', lo * 1000,
+                   'max_limit_ms', hi * 1000,
+                   'round', if s(15) then lp_round_json(s(15)) else json_null endif %])
+        -> res;
+enddefine;
+
+define lp_m_phrases_start(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg),
+          sit = lp_param(msg, 'scenario'), dir = lp_param(msg, 'direction'),
+          limit = lp_param(msg, 'limit_ms'), say, items, size, secs, lo, hi;
+    returnif(lp_is_err(s))(s -> res);
+    lp_phrase_defaults() -> (size, secs, lo, hi);
+    if sit == json_null or sit = '' then false -> sit endif;
+    if sit then
+        consword(lp_lower(sit sys_>< '')) -> sit;
+        ;;; Refused by name and not widened to "all" -- as the TUI does.
+        unless member(sit, lp_phrase_situations()) then
+            lp_err(LP_E_PARAMS, 'phrases.start: no scenario "' <> (sit sys_>< '')
+                   <> '" for ' <> (lp_lang sys_>< '')) -> res;
+            return;
+        endunless;
+    endif;
+    if dir == json_null or dir == false then
+        lp_lang == "en" -> say;
+    elseif dir = 'say' then true -> say
+    elseif dir = 'understand' then false -> say
+    else
+        lp_err(LP_E_PARAMS, 'phrases.start: direction is say or understand') -> res;
+        return;
+    endif;
+    if limit == json_null then false -> limit endif;
+    if limit then
+        unless isinteger(limit) and limit >= lo * 1000 and limit <= hi * 1000 then
+            lp_err(LP_E_PARAMS, 'phrases.start: limit_ms from ' <> (lo * 1000 sys_>< '')
+                   <> ' to ' <> (hi * 1000 sys_>< '') <> ', or none') -> res;
+            return;
+        endunless;
+    endif;
+    ;;; In the round's own direction: whether a phrase can be asked
+    ;;; depends on which way it is asked.
+    dlocal lp_phrase_say = say;
+    lp_phrase_pick(lp_phrase_items(sit), size) -> items;
+    if items == [] then
+        lp_err(LP_E_UNBUILT, 'phrases.start: no phrases to practise here') -> res;
+        return;
+    endif;
+    {% sit, say, limit, items, length(items), 0, 0, 0, 0, [], [] %} -> s(15);
+    false -> s(16);
+    jsonrpc_obj([% 'round', lp_round_json(s(15)) %]) -> res;
+enddefine;
+
+define lp_m_phrases_next(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), r, item,
+          shape, prompt, answer, options;
+    returnif(lp_is_err(s))(s -> res);
+    s(15) -> r;
+    unless r then
+        lp_err(LP_E_PARAMS, 'phrases.next: no round -- call langpop/phrases.start') -> res;
+        return;
+    endunless;
+    ;;; A TIMED QUESTION WALKED AWAY FROM IS A LATE ONE.  Asking for the
+    ;;; next without answering would otherwise be a way to see a question,
+    ;;; think about it for as long as one liked, and never be charged.
+    ;;; An untimed one is simply asked again: it is still at the front.
+    if s(16) and r(4) /== [] and s(3) == hd(r(4)) then
+        hd(r(4)) -> item;
+        lp_record_phase("practice", item, "read", 1, "wrong", s(16)(1));
+        lp_answered(item);
+        lp_round_note(r, item, "late", s(16)(1));
+        false -> s(3); false -> s(11); false -> s(16);
+        lp_q_out(s);
+        lp_save();
+    endif;
+    if r(4) == [] then
+        jsonrpc_obj([% 'item', json_null, 'round', lp_round_json(r) %]) -> res;
+        return;
+    endif;
+    hd(r(4)) -> item;
+    dlocal lp_phrase_say = r(2);
+    lp_question(item, "read") -> (shape, prompt, answer, options);
+    item -> s(3);
+    lp_now_ms() -> s(4);
+    "read" -> s(9);
+    "practice" -> s(10);
+    {% shape, prompt, answer, options %} -> s(11);
+    if r(3) then {% r(3), false %} else false endif -> s(16);
+    jsonrpc_obj([% 'item', lp_jkey(item),
+                   'shape', lp_jkey(shape),
+                   'prompt', lp_jkey(prompt),
+                   'audio', json_null,
+                   'channel', 'read',
+                   'options', lp_vec([% lvars o; for o in options do lp_jkey(o) endfor %]),
+                   'kind', lp_jkey(lp_kind(item)),
+                   'task', lp_task_line(item, "read", shape, prompt) or json_null,
+                   'phase', 'practice',
+                   'limit_ms', r(3) or json_null,
+                   ;;; Said, so a client need not guess whether to send
+                   ;;; langpop/shown: only a question with a clock wants it.
+                   'acknowledge', r(3) and true,
+                   'round', lp_round_json(r) %]) -> res;
+enddefine;
+
+;;; "It is on the screen now."  See the comment at the head of this
+;;; section for what the credit is and why it is capped.
+define lp_m_shown(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), item = lp_param(msg, 'item'),
+          took, credit;
+    returnif(lp_is_err(s))(s -> res);
+    unless item then
+        lp_err(LP_E_PARAMS, 'shown: item needed') -> res; return
+    endunless;
+    consword(item sys_>< '') -> item;
+    ;;; Not the question in flight, or one with no clock: nothing to
+    ;;; credit, and not an error -- a client may acknowledge everything.
+    unless s(3) == item and s(16) then
+        jsonrpc_obj([% 'item', lp_jkey(item), 'accepted', false,
+                       'delay_credit_ms', 0 %]) -> res;
+        return;
+    endunless;
+    ;;; ONCE.  A second acknowledgement would move the start of the clock
+    ;;; later, which is the thing the cap is there to bound.
+    if s(16)(2) then
+        jsonrpc_obj([% 'item', lp_jkey(item), 'accepted', false,
+                       'delay_credit_ms', s(16)(2),
+                       'limit_ms', s(16)(1) %]) -> res;
+        return;
+    endif;
+    max(0, lp_now_ms() - s(4)) -> took;
+    min(took, SHOWN_CAP_MS) -> credit;
+    credit -> s(16)(2);
+    jsonrpc_obj([% 'item', lp_jkey(item), 'accepted', true,
+                   'delay_ms', took,
+                   'delay_credit_ms', credit,
+                   'capped', took > SHOWN_CAP_MS,
+                   'limit_ms', s(16)(1) %]) -> res;
 enddefine;
 
 ;;; The derivation, which is the thing a knowledge graph owes its user.
@@ -1802,6 +2101,10 @@ lconstant METHODS = [
     ['langpop/plan'          ^lp_m_plan]
     ['langpop/next'          ^lp_m_next]
     ['langpop/answer'        ^lp_m_answer]
+    ['langpop/phrases'       ^lp_m_phrases]
+    ['langpop/phrases.start' ^lp_m_phrases_start]
+    ['langpop/phrases.next'  ^lp_m_phrases_next]
+    ['langpop/shown'         ^lp_m_shown]
     ['langpop/explain'       ^lp_m_explain]
     ['langpop/status'        ^lp_m_status]
     ['langpop/progress'      ^lp_m_progress]

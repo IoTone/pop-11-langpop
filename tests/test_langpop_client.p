@@ -24,6 +24,19 @@ lconstant HERE = sys_fname_path(popfilename);
 pop11_compile(HERE <> '../client.p');
 
 ;;; ------------------------------------------------------- the formatting
+;;; The time attack: its arguments, and the line the clock is drawn on.
+lvars ta_l, ta_s, ta_d;
+phrase_args('5 Train say', true) -> (ta_l, ta_s, ta_d);
+check('seconds become milliseconds, and words are folded',
+      {% ta_l, ta_s, ta_d %}, {5000 'train' 'say'});
+phrase_args('understand hotel', false) -> (ta_l, ta_s, ta_d);
+check('an untimed round has no clock', {% ta_l, ta_s, ta_d %}, {^false 'hotel' 'understand'});
+phrase_args('', true) -> (ta_l, ta_s, ta_d);
+check('nothing asked for is nothing sent: the defaults are the server\'s',
+      {% ta_l, ta_s, ta_d %}, {^false ^false ^false});
+check('the clock line', clock_text(3200, 5000), '  4 s  ####.');
+check('and at nothing', clock_text(0, 5000), '  0 s  .....');
+
 check('a minute and a bit', lp_clock(63000), '1:03');
 check('the pad is where a reader needs it', lp_clock(545000), '9:05');
 check('and is not there when it is not', lp_clock(730000), '12:10');

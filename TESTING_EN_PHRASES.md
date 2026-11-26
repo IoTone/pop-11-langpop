@@ -37,6 +37,25 @@ Hill. Sound is not needed for this test.
    should come first.
 5. Answer correctly but after the time is up: it must count as wrong.
 
+## Part 3 (optional): the same over the network
+
+This is what a phone app will use. In one window:
+
+```sh
+./langpop server --port 7801
+```
+
+and in another:
+
+```sh
+./langpop client --port 7801 --user tester --lang en
+```
+
+Run `:attack 4 train` again. It should look and behave the same as Part
+2. If it feels *stricter* or *looser* than Part 2 at the same number of
+seconds, say so: the server is doing the timing here and takes the
+network delay off.
+
 ## Things to tell me
 
 - **Speed.** What default feels right (8 s)? What is realistic for a

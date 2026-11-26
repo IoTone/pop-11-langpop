@@ -6535,6 +6535,12 @@ vars procedure lp_asked, lp_split2;
 
 lconstant ROUND_SIZE = 10, ATTACK_SECS = 8, ATTACK_MIN = 2, ATTACK_MAX = 60;
 
+;;; The round's numbers, for the other door (server.p): an lconstant
+;;; stops at the end of this file.
+define lp_phrase_defaults() -> (size, secs, lo, hi);
+    lvars (size, secs, lo, hi) = (ROUND_SIZE, ATTACK_SECS, ATTACK_MIN, ATTACK_MAX);
+enddefine;
+
 ;;; The situations this language has phrases for, in the order the file
 ;;; lists them.
 define lp_phrase_situations() -> sits;
