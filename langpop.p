@@ -173,6 +173,7 @@ vars
     lp_glosspool = newproperty([], 16, false, "perm"),
     lp_confs    = newproperty([], 256, [], "perm"),     ;;; item -> [[other why] ...]
     lp_skanjis  = newproperty([], 64, false, "perm"),   ;;; word -> kanji spelling
+    lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
     lp_beliefs  = newproperty([], 1024, 0.0, "perm"),
     ;;; bkey -> {stage due}, the review ladder.  Up here with the other
     ;;; student state because the undo path, which is above the ladder
@@ -796,6 +797,14 @@ define :prolog lp_skanji/2(i, k, contn);
     chain(contn);
 enddefine;
 
+;;; situation/2 from graph/*/travel.pl: where a phrase is used.  What
+;;; lets a student ask for the trains and nothing else.
+define :prolog lp_situ/2(i, sit, contn);
+    lvars i, sit, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(sit) -> lp_situs(id) endunless;
+    chain(contn);
+enddefine;
+
 define :prolog lp_conf/3(a, b, w, contn);
     lvars a, b, w, contn, x = prolog_deref(a), y = prolog_deref(b),
           why = prolog_full_deref(w);
@@ -1003,6 +1012,7 @@ define lp_index();
     clearproperty(lp_glosspool);
     false -> lp_photos_ready;
     clearproperty(lp_skanjis);
+    clearproperty(lp_situs);
     clearproperty(lp_ranks);
     [] -> lp_items; [] -> lp_ladders; [] -> lp_exits; [] -> lp_rsrc;
     [] -> lp_gens;
@@ -4043,6 +4053,29 @@ define lp_item_salt(item) -> n;
     for i from 1 to length(s) do (n * 31 + s(i)) mod 9973 -> n endfor;
 enddefine;
 
+;;; WHICH WAY A PHRASE IS ASKED.  `understand` (false) shows the sentence
+;;; and asks what it means: the clerk, the sign.  `say` (true) shows the
+;;; meaning and asks for the sentence: what a traveller has to produce,
+;;; and the half that Japanese speakers report freezing on -- they
+;;; understand the sentence once it is in front of them and cannot find
+;;; it when it is needed.  Set by the phrase round, never by the ladder,
+;;; so the ladder's questions are what they always were.
+vars lp_phrase_say = false;
+
+;;; The sentences themselves, as the pool a `say` question draws its three
+;;; wrong options from.  Keyed apart from the gloss pools.
+define lp_phrase_text_pool(lang) -> pool;
+    lvars lang, pool, i, t, key = consword('phrasetext/' <> (lang sys_>< ''));
+    lp_glosspool(key) -> pool;
+    returnif(pool);
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           lp_any_form(i) -> t;
+           if t and t /== i then t sys_>< '' endif;
+       endfor %] -> pool;
+    pool -> lp_glosspool(key);
+enddefine;
+
 define lp_phrase_pool(lang, l1) -> pool;
     lvars lang, l1, pool, i, g,
           key = consword('phrase/' <> (lang sys_>< '') <> '/' <> (l1 sys_>< ''));
@@ -4072,9 +4105,17 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
     lp_gloss_of(item, l1) -> key;
     returnunless(key);
     key sys_>< '' -> key;
-    [% for g in lp_phrase_pool(lp_ilang(item), l1) do
-           unless g = key then g endunless
-       endfor %] -> pool;
+    ;;; Saying it: the meaning is what is shown, the sentence is the key,
+    ;;; and the other sentences are the other options.
+    if lp_phrase_say then
+        text sys_>< '' -> a;
+        key -> text;
+        a -> key;
+        lp_phrase_text_pool(lp_ilang(item)) -> pool;
+    else
+        lp_phrase_pool(lp_ilang(item), l1) -> pool;
+    endif;
+    [% for g in pool do unless g = key then g endunless endfor %] -> pool;
     returnif(length(pool) < 3);
     lp_asked(item) -> a;
     ;;; Salted by the item as well as the count, or every phrase asked
@@ -4661,6 +4702,9 @@ define lp_task_line(item, ch, shape, prompt) -> s;
         if lp_mix_of(item) then
             lp_task_pair('MEANING.  Which word means this?  Type its number.',
                          '意味：この意味の単語はどれですか。番号を書いてください。')
+        elseif k == "phrase" and lp_phrase_say then
+            lp_task_pair('SAY IT.  What would you say?  Type the number.',
+                         '話す：なんと言いますか。番号を書いてください。')
         elseif k == "phrase" then
             lp_task_pair('MEANING.  What does this say?  Type the number.',
                          '意味：この文の意味はどれですか。番号を書いてください。')
@@ -4713,10 +4757,86 @@ define lp_say_after(item, heard);
     lp_audio_play_bg(path).erase;
 enddefine;
 
+;;; ------------------------------------------------------- the clock
+;;; TIME ATTACK: A QUESTION WITH A DEADLINE.  The other half of freezing
+;;; is not being wrong but being slow -- the words are known and are not
+;;; ready when somebody is waiting for them.  Everything else in the
+;;; tutor lets a student think for as long as they like (up to a minute,
+;;; and the minute is excused as an interruption), which is the right
+;;; thing to measure for fluency and the wrong thing to practise against.
+;;;
+;;; lp_limit_ms is false in ordinary use.  When it is a number, lp_drill
+;;; gives that many milliseconds from the moment the question is on the
+;;; screen; an answer that has not arrived is WRONG, and recorded as
+;;; wrong with the limit as its latency, so a timeout cannot make an item
+;;; look fast.  Late is late whether the answer was right or not.
+;;;
+;;; THE DEADLINE IS ENFORCED TWICE, because the two ways of enforcing it
+;;; fail in opposite directions.  On a terminal Poplog can wake a blocked
+;;; read once a second (pop_timeout_secs), which is what lets the clock
+;;; run down on screen and end the question without waiting for Enter.
+;;; Off a terminal -- a pipe, a test, a recording -- nothing wakes the
+;;; read, so the answer's own latency is checked when it arrives.  Either
+;;; alone would be a clock with a hole in it.
+vars lp_limit_ms = false,
+     lp_rd_t0 = 0,          ;;; when the question went up
+     lp_rd_line = false,    ;;; what lp_read_by read; false = time ran out
+     lp_last_outcome = false,   ;;; of the question just asked: right, wrong,
+     lp_last_ms = 0;            ;;; skip, near, or late -- and how long it took
+
+;;; One line, redrawn in place, directly above the prompt.  Cursor saved,
+;;; moved up one line, line cleared, cursor restored -- so what the
+;;; student has typed so far is never touched.  Only ever called from a
+;;; terminal read, so it is only ever written to a terminal.
+define lp_clock_text(left_ms) -> t;
+    lvars left_ms, t, n = max(0, (left_ms + 999) div 1000), bar = '', i,
+          total = max(1, (lp_limit_ms + 999) div 1000);
+    for i from 1 to total do
+        bar <> (if i <= n then '#' else '.' endif) -> bar;
+    endfor;
+    '  ' <> (n sys_>< '') <> ' s  ' <> bar -> t;
+enddefine;
+
+define lp_clock_draw(left_ms);
+    lvars left_ms;
+    ;;; ESC 7 saves the cursor and ESC 8 puts it back; ESC [1A goes up one
+    ;;; line and ESC [2K clears it.  Pop-11 strings have no ESC escape.
+    lvars e = consstring(27, 1);
+    printf('%p7%p[1A\r%p[2K%p%p8',
+           [% e, e, e, lp_clock_text(left_ms), e %]);
+    sysflush(popdevout);
+enddefine;
+
+vars procedure lp_read_by;
+
+define lp_clock_tick();
+    lvars left = lp_limit_ms - (lp_now_ms() - lp_rd_t0);
+    if left <= 0 then exitfrom(lp_read_by) endif;
+    lp_clock_draw(left);
+enddefine;
+
+;;; Read one line against the clock.  The result is in lp_rd_line, and not
+;;; returned: a procedure left by exitfrom does not run its exit sequence,
+;;; so an output local is simply not there -- found with a five-line
+;;; scratch program before it was found in the tutor.
+define lp_read_by(limit_ms, t0);
+    lvars limit_ms, t0;
+    ;;; popprompt: Poplog prints its own ': ' every time a timed-out read
+    ;;; is restarted, which here is once a second, into the middle of the line.
+    dlocal pop_timeout_secs, pop_timeout, popprompt = '';
+    false -> lp_rd_line;
+    t0 -> lp_rd_t0;
+    1 -> pop_timeout_secs;
+    lp_clock_tick -> pop_timeout;
+    lp_readline() -> lp_rd_line;
+enddefine;
+
 define lp_drill(item, ch) -> done;
     lvars item, ch, shape, prompt, answer, options, o, i = 0, t0, i0, line, typed,
-          other, kslip = false, retried = false, heard = false, shown;
+          other, kslip = false, retried = false, heard = false, shown,
+          late = false, cut = false;
     true -> done;
+    false -> lp_last_outcome; 0 -> lp_last_ms;
     ;;; MUTED SINCE THIS QUESTION WAS CHOSEN.  Asked fresh, before the
     ;;; question is built and long before its clock starts: the choice
     ;;; was made on an answer up to MUTE_TTL old, and this is the last
@@ -4818,12 +4938,27 @@ define lp_drill(item, ch) -> done;
         else
             printf(lead <> '  %p\n', [^prompt]);
             for o in options do i + 1 -> i; printf('    %p) %p\n', [% i, o %]) endfor;
+            ;;; The line the clock is drawn on.  Printed whether or not
+            ;;; this is a terminal, so that the screen has the same shape
+            ;;; either way and the redraw has somewhere to land.
+            if lp_limit_ms then printf('%p\n', [% lp_clock_text(lp_limit_ms) %]) endif;
             printf('  -> ');
         endif;
         sysflush(popdevout);
-        lp_readline() -> line;
+        if lp_limit_ms then
+            lp_read_by(lp_limit_ms, t0);
+            lp_rd_line -> line;
+            ;;; false: the clock ran out with the read still waiting.
+            if line == false then true -> late; true -> cut; '' -> typed; quitloop endif;
+        else
+            lp_readline() -> line;
+        endif;
         if line == termin then false -> done; lp_undo_stop(); return endif;
         lp_norm(line) -> typed;
+        ;;; An answer that arrived, but after the deadline.
+        if lp_limit_ms and lp_answer_ms(t0, i0) > lp_limit_ms then
+            true -> late; quitloop
+        endif;
 
         ;;; A replay is free and unlimited.  A listening question the
         ;;; student may only hear once is a memory test with a hearing
@@ -4872,7 +5007,8 @@ define lp_drill(item, ch) -> done;
         ;;; typing the other half of a pair the graph records is a
         ;;; knowledge error, not a slip, however few letters apart they
         ;;; are.
-        if lp_aid("slip") and not(retried) and not(member(typed, answer))
+        if lp_aid("slip") and not(retried) and not(lp_limit_ms)
+        and not(member(typed, answer))
         and not(other)
         and typed /= '' and typed /= '?' and lp_slip(typed, answer) then
             true -> retried;
@@ -4888,8 +5024,25 @@ define lp_drill(item, ch) -> done;
     ;;; would make a deliberate slip a way to buy time, and the speed
     ;;; half of every pre-school criterion is what tells reading from
     ;;; working it out.
-    if member(typed, answer) then
+    if late then
+        ;;; Wrong, and recorded as wrong at the limit -- see lp_limit_ms.
+        ;;; Not "skip": a skip says "I do not know", and the student may
+        ;;; well have known.  What they did not have was time.
+        lp_record(item, ch, 1, "wrong", lp_limit_ms);
+        "late" -> lp_last_outcome; lp_limit_ms -> lp_last_ms;
+        printf('\n  %p  It is %p.\n', [% lp_line('timeup'), shown %]);
+        ;;; The read was abandoned with the student possibly part-way
+        ;;; through typing, and what they typed is still waiting in the
+        ;;; terminal.  Left alone it would become the answer to the NEXT
+        ;;; question -- so take it, and make the next one start on enter.
+        if cut then
+            printf('  (enter for the next one)  ');
+            sysflush(popdevout);
+            lp_readline().erase;
+        endif;
+    elseif member(typed, answer) then
         lp_record(item, ch, 1, "right", lp_answer_ms(t0, i0));
+        "right" -> lp_last_outcome; lp_answer_ms(t0, i0) -> lp_last_ms;
         printf('  %p%p\n',
                [% lp_line('praise'),
                   ;;; After a listening question, SHOW it: the student
@@ -4903,6 +5056,7 @@ define lp_drill(item, ch) -> done;
         ;;; to the belief.  A tutor that forced a guess would be throwing
         ;;; the most informative answer away.
         lp_record(item, ch, 1, "skip", lp_answer_ms(t0, i0));
+        "skip" -> lp_last_outcome; lp_answer_ms(t0, i0) -> lp_last_ms;
         printf('  %p  It is %p%p.\n',
                [% lp_line('skip'), shown,
                   if heard then ' -- ' <> (lp_any_form(item) sys_>< '')
@@ -4916,6 +5070,8 @@ define lp_drill(item, ch) -> done;
         lp_record(item, ch, 1,
                   if other or kslip then "near" else "wrong" endif,
                   lp_answer_ms(t0, i0));
+        (if other or kslip then "near" else "wrong" endif) -> lp_last_outcome;
+        lp_answer_ms(t0, i0) -> lp_last_ms;
         if other then
             printf('  %p  That is %p -- the two are confused constantly.\n',
                    [% lp_line('almost'), lp_any_form(other) %]);
@@ -6352,6 +6508,195 @@ define lp_practice(limit);
     endif;
 enddefine;
 
+;;; ------------------------------------------------- phrases by scenario
+;;; PHRASES WITHOUT A CURRICULUM.  Some students do not want the ladder.
+;;; They have a trip, an interview or a meeting coming, and want the
+;;; sentences for it and not the hiragana, the vocabulary or the order
+;;; that builds to them.  So a phrase round asks the phrases of one
+;;; SCENARIO (the `situation` each phrase is already filed under), ignores
+;;; the prerequisites and the level, and does not depend on the goal.
+;;;
+;;; It is unscored in the sense :drill is -- phase `practice`: every
+;;; answer is journalled, none moves a belief or a review.  A student
+;;; who failed a round at four seconds has learned something about
+;;; four seconds, not that they no longer know where the station is.
+;;;
+;;; WITH A CLOCK it is the time attack.  Japanese speakers are well
+;;; known to know far more English than they can produce on demand, and
+;;; what is missing is not the word but the speed -- a long pause in
+;;; front of a person who is waiting.  Practising only with unlimited time
+;;; practises the part that was never the problem.
+
+vars procedure lp_asked, lp_split2;
+
+lconstant ROUND_SIZE = 10, ATTACK_SECS = 8, ATTACK_MIN = 2, ATTACK_MAX = 60;
+
+;;; The situations this language has phrases for, in the order the file
+;;; lists them.
+define lp_phrase_situations() -> sits;
+    lvars sits = [], i, st;
+    for i in lp_items do
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        lp_situs(i) -> st;
+        if st and not(member(st, sits)) then sits <> [^st] -> sits endif;
+    endfor;
+enddefine;
+
+;;; The phrases of a situation (false: all of them), in file order.
+define lp_phrase_items(sit) -> out;
+    lvars sit, out, i;
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+           nextunless(not(sit) or lp_situs(i) == sit);
+           nextunless(lp_drillable_on(i, "read"));
+           i
+       endfor %] -> out;
+enddefine;
+
+;;; WHICH N TO ASK.  What was missed the last time round first, then what
+;;; has never been asked, then the rest by how seldom it has been asked.
+;;; Nothing is kept for it: the journal already says what happened.
+define lp_phrase_pick(items, n) -> out;
+    lvars items, n, out = [], last = newproperty([], 64, false, "perm"),
+          e, i, rank = newproperty([], 64, 0, "perm");
+    for e in lp_journal do
+        ;;; Newest first, so the first sighting is the latest answer.
+        unless last(e(1)) then e(4) -> last(e(1)) endunless;
+    endfor;
+    for i in items do
+        if not(last(i)) then 1
+        elseif lp_outcome_ok(last(i)) then 2
+        else 0 endif -> rank(i);
+    endfor;
+    ;;; A stable selection: the lowest rank, then the least asked, then
+    ;;; file order -- done n times over a list of at most fifty.
+    until length(out) >= n or items == [] do
+        lvars best = false, ba;
+        for i in items do
+            if not(best) or rank(i) < rank(best)
+            or (rank(i) = rank(best) and lp_asked(i) < ba) then
+                i -> best; lp_asked(i) -> ba;
+            endif;
+        endfor;
+        quitunless(best);
+        out <> [^best] -> out;
+        [% for i in items do unless i == best then i endunless endfor %] -> items;
+    enduntil;
+enddefine;
+
+define lp_phrase_listing();
+    lvars st, n, i, t = lp_phrase_items(false);
+    printf('\n  Scenarios (%p phrases in all):\n', [% length(t) %]);
+    for st in lp_phrase_situations() do
+        0 -> n;
+        for i in lp_phrase_items(st) do n + 1 -> n endfor;
+        printf('    %p  (%p)\n', [% st, n %]);
+    endfor;
+    printf('\n  :phrases <scenario>           practise them, no clock\n');
+    printf('  :attack [secs] <scenario>     the same against a clock: %p seconds each\n',
+           [% ATTACK_SECS %]);
+    printf('  add  say  or  understand  to choose the direction\n');
+enddefine;
+
+
+;;; Parse `[secs] [scenario] [say|understand]`, in any order.  Returns
+;;; (ok, secs, scenario, say).  A word that is none of those is refused
+;;; by name and not skipped: "tran" quietly becoming "every scenario" is
+;;; a round the student did not ask for.
+define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
+    lvars arg, timed, ok = true, secs = false, sit = false, w, rest = arg, a2, n,
+          say = (lp_lang == "en");
+    if timed then ATTACK_SECS -> secs endif;
+    until rest = '' do
+        lp_split2(rest) -> (w, a2);
+        a2 -> rest;
+        strnumber(w) -> n;
+        if n and timed and isinteger(n) then
+            if n < ATTACK_MIN or n > ATTACK_MAX then
+                printf('  %p to %p seconds, please.\n', [% ATTACK_MIN, ATTACK_MAX %]);
+                false -> ok; return;
+            endif;
+            n -> secs;
+        elseif w = 'say' then true -> say;
+        elseif w = 'understand' or w = 'hear' then false -> say;
+        elseif member(consword(w), lp_phrase_situations()) then consword(w) -> sit;
+        else
+            printf('  There is no "%p" here.\n', [^w]);
+            false -> ok; return;
+        endif;
+    enduntil;
+enddefine;
+
+define lp_phrase_round(secs, sit, say);
+    lvars secs, sit, say, items = lp_phrase_items(sit), item, n = 0, nright = 0,
+          nlate = 0, nwrong = 0, nskip = 0, rights = [], missed = [], q, t, l;
+    dlocal lp_phase = "practice", lp_allow_later = false,
+           lp_phrase_say = say, lp_limit_ms = (secs and secs * 1000);
+    if items == [] then
+        printf('  No phrases to practise%p.\n',
+               [% if sit then ' in ' <> (sit sys_>< '') else '' endif %]);
+        return;
+    endif;
+    lp_phrase_pick(items, ROUND_SIZE) -> items;
+    printf('\n  %p: %p phrase(s)%p, %p.\n',
+           [% if secs then 'TIME ATTACK' else 'Phrase practice' endif,
+              length(items),
+              if sit then ' -- ' <> (sit sys_>< '') else '' endif,
+              if say then 'say it' else 'what does it mean' endif %]);
+    if secs then
+        printf('  %p seconds for each.  No answer in time is wrong.\n', [% secs %]);
+    endif;
+    printf('  Nothing here changes your level or your reviews.\n');
+    for item in items do
+        quitunless(lp_drill(item, "read"));
+        nextunless(lp_last_outcome);
+        n + 1 -> n;
+        lp_last_outcome -> q;
+        if q == "right" then nright + 1 -> nright; rights <> [^lp_last_ms] -> rights
+        elseif q == "late" then nlate + 1 -> nlate
+        elseif q == "skip" then nskip + 1 -> nskip
+        else nwrong + 1 -> nwrong endif;
+        unless q == "right" then missed <> [^item] -> missed endunless;
+    endfor;
+    returnif(n == 0);
+    printf('\n  %p of %p right', [% nright, n %]);
+    if secs then
+        printf(' inside %p s', [% secs %]);
+        if nlate > 0 then printf(' -- %p out of time', [% nlate %]) endif;
+        if rights /== [] then
+            syssort(rights, nonop <) -> l;
+            printf('.\n  Right answers took %p s at the quickest, %p s in the middle',
+                   [% lp_secs(hd(l)), lp_secs(l(((length(l) + 1) div 2))) %]);
+        endif;
+    endif;
+    printf('.\n');
+    if missed /== [] then
+        printf('\n  Again, these:\n');
+        for item in missed do
+            lp_any_form(item) -> t;
+            printf('    %p   %p\n',
+                   [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+        endfor;
+        printf('  Run it again: those come first.\n');
+    elseif secs and secs > 3 then
+        printf('  All in time.  Try :attack %p.\n', [% max(ATTACK_MIN, secs - 2) %]);
+    endif;
+enddefine;
+
+define lp_phrase_command(arg, timed);
+    lvars arg, timed, ok, secs, sit, say;
+    if lp_phrase_items(false) == [] then
+        printf('  There are no phrases for %p yet.\n', [^lp_lang]);
+        return;
+    endif;
+    if arg = '' and not(timed) or arg = '?' or arg = 'list' then
+        lp_phrase_listing(); return;
+    endif;
+    lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
+    unless ok then lp_phrase_listing(); return endunless;
+    lp_phrase_round(secs, sit, say);
+enddefine;
+
 ;;; WHAT TO WORK ON, BY NAME.  "64% within 2000ms" tells a student they
 ;;; are slow and not at what; the criterion is held by particular kana,
 ;;; and those are what the next sitting can do something about.  For
@@ -7551,6 +7896,8 @@ define lp_help();
     printf('  :status          the exit criteria of this level, measured\n');
     printf('  :progress        the last four weeks, a mark a day, and the trend\n');
     printf('  :drill           practise what :status says is slow -- unscored, timed\n');
+    printf('  :phrases         practise phrases for a situation, with no course to follow\n');
+    printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
     printf('  :place           find out where you are, instead of guessing\n');
     printf('  :oops            that answer was an accident -- ask me again later\n');
     if lp_has_syllabary() then
@@ -7961,6 +8308,10 @@ define lp_session();
             elseif cmd = 'progress' or cmd = 'stats' then lp_progress();
             elseif cmd = 'drill' or cmd = 'practice' then
                 lp_practice(strnumber(arg));
+            elseif cmd = 'phrases' or cmd = 'phrase' then
+                lp_phrase_command(arg, false);
+            elseif cmd = 'attack' or cmd = 'timeattack' then
+                lp_phrase_command(arg, true);
             elseif cmd = 'place' then lp_place_run();
             elseif cmd = 'oops' then
                 if not(lp_aid("oops")) then

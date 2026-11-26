@@ -80,6 +80,13 @@ Aoi 0:00>
 Being asked something again a day after getting it right is the review
 schedule working. The gap widens each time you are right.
 
+## Phrases only, and the time attack
+
+If you want the sentences for a situation and not the course, skip the
+ladder: `:phrases` lists the scenarios and `:phrases train` practises
+one. `:attack train` adds a clock — 8 seconds a phrase, and no answer in
+time is wrong. Nothing in it changes your level.
+
 ## 5. Coming back
 
 ```sh

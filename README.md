@@ -413,6 +413,68 @@ Apart from the phrases, the goals do not change which words are taught:
 the graph has no notion of a travel word or an office word, so all four
 learn the same vocabulary in the same order.
 
+#### Phrases without the course, and the time attack
+
+Not everyone wants the ladder. Somebody with a trip on Friday wants the
+sentences for it and not the vocabulary that builds up to them, so the
+phrases can be practised on their own, by scenario, at any level and
+whatever the goal:
+
+```
+> :phrases              the scenarios, and how many phrases each holds
+> :phrases train        ten phrases from the trains, no clock
+> :attack train         the same, 8 seconds each
+> :attack 5 hotel       5 seconds each
+> :attack 4 say         every scenario, 4 seconds, say-it direction
+```
+
+The scenarios are the `situation` each phrase is already filed under in
+`graph/*/travel.pl`: `basics`, `street`, `train`, `hotel`, `food`, `shop`
+and `help`. A new scenario is a new word in that column, and a teacher can
+add one with no change to the program.
+
+**Two directions.** *Understand* shows the sentence and asks what it
+means (the clerk, the sign). *Say* shows the meaning and asks for the
+sentence, which is what a traveller has to produce. They are different
+skills: a Japanese speaker will often know "Where is the bathroom?" when
+it is in front of them and not find it when somebody is waiting for it.
+The English track defaults to *say*, the Japanese track to *understand*;
+add `say` or `understand` to choose.
+
+**The time attack** is the other half of that problem. The words are known
+and are not *ready*. Everything else in the tutor lets a student think for
+as long as they like, which is right for measuring fluency and the wrong
+thing to practise against. With a clock, each question has `secs` seconds
+from the moment it is on the screen (`:attack` alone is 8; 2 to 60 are
+accepted), counted down on a line above the prompt:
+
+```
+  3 s  ###
+  ->
+```
+
+An answer that has not arrived by then is **wrong** — and so is a *right*
+answer that arrives late. A timeout is recorded as wrong *at the limit*,
+not as a skip (a skip says "I do not know", and they may well have known),
+so it can never make a phrase look fast. On a terminal the question ends
+when the clock does, without waiting for Enter; after a timeout the tutor
+asks for Enter before the next one, so that whatever was half-typed is
+not taken as the next answer. Off a terminal (a pipe, a recording) nothing
+can wake a waiting read, so the answer's own time is checked when it
+arrives instead.
+
+A round is ten phrases, chosen by what was missed last time, then what has
+never been asked, then what has been asked least. It ends with the score,
+the quickest and middle time of the right answers, and the phrases to do
+again; when every one was in time it suggests two seconds less.
+
+**Nothing in a round touches the ladder.** Answers are journalled in the
+`practice` phase, as `:drill` is: no belief moves, no review is scheduled,
+no criterion changes. Failing at four seconds says something about four
+seconds and not about whether the station is known. `later` is off during
+a round, and so is the one-more-go for a typing slip in a timed one,
+because a clock and a take-back do not go together.
+
 `:goal` says which one is in force and what it asks of the student,
 in a sentence, and lists the choices. `:goal travel` (or `toeic`, `talk`, `read`, `2` — the
 word a person would use) changes it and says what it was, what it is now,
@@ -2754,6 +2816,8 @@ arrows into nothing.
 | `:status` | this level's exit criteria, measured, and which aids are off |
 | `:progress` | the last four weeks as sparklines: days studied, minutes, questions, accuracy, speed, and the trend |
 | `:drill` | practise the items `:status` names as slow or missed; unscored, and each answer is timed against its limit. `:drill 10` asks ten |
+| `:phrases [scenario] [say\|understand]` | practise the trip phrases of one scenario, ten at a time, with no course to follow and no clock. With no argument: the scenarios. Unscored |
+| `:attack [secs] [scenario] [say\|understand]` | the same against a clock: `secs` seconds a phrase (default 8, 2 to 60), and no answer in time is wrong. Unscored |
 | `:place` | find out where they are, rather than ask |
 | `later` | *at a question:* put it off until later this session |
 | `:oops` | that answer was an accident — take it back and ask again later |

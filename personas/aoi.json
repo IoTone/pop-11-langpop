@@ -45,6 +45,10 @@
     "もう一度。",
     "Again."
   ],
+  "timeup": [
+    "Time!",
+    "Time!  もう少し速く。"
+  ],
   "slip": [
     "Typo!  Please try again."
   ],

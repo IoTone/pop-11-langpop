@@ -3814,6 +3814,130 @@ check('every Japanese rung is described',
              unless lp_level_means(lv_l) then lv_l endunless endfor %], []);
 check('a passed axis is said with the name',
       lp_place_says([vocabulary n5 askable]), 'known up to N5');
+define all_in_situation(items, sit);
+    lvars items, sit, i;
+    for i in items do unless lp_situs(i) == sit then return(false) endunless endfor;
+    true
+enddefine;
+
+define all_practice(j);
+    lvars j, e;
+    for e in j do unless lp_jphase(e) == "practice" then return(false) endunless endfor;
+    true
+enddefine;
+
+;;; ------------------------------------- phrases by scenario, and the clock
+;;; A phrase round is the ladder's questions with the ladder taken away,
+;;; and the time attack is those with a deadline.  What is worth pinning:
+;;; the scenarios are what the files say they are, saying a phrase is the
+;;; question turned round, a clock is a limit that cannot be bought with
+;;; a right answer, and none of it touches what the ladder believes.
+"en" -> lp_lang; "a1" -> lp_level; "pq" -> lp_user; [] -> lp_journal;
+
+check_true('English has the trip scenarios',
+           member("train", lp_phrase_situations()) and member("hotel", lp_phrase_situations()));
+check('a phrase knows its scenario', lp_situs("et_platform"), "train");
+check_true('and a scenario holds only its own',
+           all_in_situation(lp_phrase_items("train"), "train"));
+check_true('while no scenario means every phrase',
+           length(lp_phrase_items(false)) > length(lp_phrase_items("train")));
+"ja" -> lp_lang;
+check_true('Japanese has them too', member("train", lp_phrase_situations()));
+"en" -> lp_lang;
+
+;;; Saying it is the same question turned round.
+lvars sh, pr, an, op;
+false -> lp_phrase_say;
+lp_phrase_question("et_platform") -> (sh, pr, an, op);
+check('understanding shows the sentence', pr, 'Which platform is it?');
+check('and offers meanings', op(strnumber(hd(an))) sys_>< '', '何番線ですか');
+true -> lp_phrase_say;
+lp_phrase_question("et_platform") -> (sh, pr, an, op);
+check('saying shows the meaning', pr, '何番線ですか');
+check('and offers sentences', op(strnumber(hd(an))) sys_>< '', 'Which platform is it?');
+check('four of them', length(op), 4);
+false -> lp_phrase_say;
+
+;;; Arguments, in any order; and a word that is none of them is refused.
+lvars ok, secs, sit, say;
+lp_phrase_args('5 train', true) -> (ok, secs, sit, say);
+check('seconds and a scenario', {% ok, secs, sit %}, {^true 5 train});
+check('English learners are asked to say it by default', say, true);
+lp_phrase_args('train understand 4', true) -> (ok, secs, sit, say);
+check('in any order', {% ok, secs, sit, say %}, {^true 4 train ^false});
+lp_phrase_args('', true) -> (ok, secs, sit, say);
+check('the default clock', secs, 8);
+lp_phrase_args('tran', true) -> (ok, secs, sit, say);
+check('a misspelt scenario is refused, not widened to all', ok, false);
+lp_phrase_args('1', true) -> (ok, secs, sit, say);
+check('a clock of one second is refused', ok, false);
+lp_phrase_args('train', false) -> (ok, secs, sit, say);
+check('an untimed round has no clock', secs, false);
+
+;;; THE CLOCK.  The keyboard is stood in for, slowly.
+lvars realread3 = lp_readline, typed_ans = false, slow_ms = 0, ph_before;
+procedure() -> l; lvars l;
+    if slow_ms > 0 then syssleep(slow_ms div 10) endif;
+    typed_ans -> l;
+endprocedure -> lp_readline;
+lvars it = "et_platform", rs, rp, ra, ro, bel0 = lp_bel("et_platform", "read");
+
+;;; The position of the key turns over with the ask count, so the answer
+;;; is asked for again before each question and not remembered.
+define right_now(item); lvars item, a; lp_question(item, "read") -> (, , a, ); hd(a) enddefine;
+"practice" -> lp_phase;     ;;; as the round puts it
+
+right_now(it) -> typed_ans; 0 -> slow_ms; 4000 -> lp_limit_ms;
+length(lp_journal) -> ph_before;
+lp_drill(it, "read").erase;
+check('a right answer inside the limit is right', lp_last_outcome, "right");
+
+right_now(it) -> typed_ans; 300 -> slow_ms; 100 -> lp_limit_ms;
+lp_drill(it, "read").erase;
+check('a RIGHT answer after the deadline is late', lp_last_outcome, "late");
+check('and costs the whole limit and no less', lp_last_ms, 100);
+check('and is journalled as wrong, not as a skip', hd(lp_journal)(4), "wrong");
+check('with the limit as its time, so it cannot look fast', hd(lp_journal)(5), 100);
+
+false -> lp_limit_ms; 0 -> slow_ms;
+right_now(it) -> typed_ans;
+lp_drill(it, "read").erase;
+check('with no clock the same answer is right', lp_last_outcome, "right");
+'' -> typed_ans;
+lp_drill(it, "read").erase;
+check('and enter is still "I do not know"', lp_last_outcome, "skip");
+realread3 -> lp_readline;
+"learn" -> lp_phase;
+
+;;; Nothing in a round is the ladder's business.
+lvars pj3;
+check('practice answers do not move the belief', lp_bel("et_platform", "read"), bel0);
+check_true('every answer so far was journalled as practice',
+           all_practice(lp_journal));
+check('and a phrase is not in the review ladder',
+      lp_reviews(lp_bkey(lp_user, "et_platform", "read")), false);
+
+;;; A whole round, every answer wrong.
+procedure() -> l; lvars l; 'x' -> l; endprocedure -> lp_readline;
+length(lp_journal) -> pj3;
+lp_phrase_round(false, "train", false);
+check('a round asks its scenario, all of it', length(lp_journal) - pj3,
+      length(lp_phrase_items("train")));
+check_true('and the clock and direction are put back', not(lp_limit_ms) and not(lp_phrase_say));
+check('as practice, with the phase put back', lp_phase, "learn");
+lp_record_phase("practice", "et_platform", "read", 1, "right", 900);
+lvars picked = lp_phrase_pick(lp_phrase_items("train"), 100);
+check('every phrase is offered', length(picked), length(lp_phrase_items("train")));
+check('and what was got right comes last, after what was missed',
+      last(picked), "et_platform");
+;;; A round cut short by the end of the input still stops cleanly.
+procedure() -> l; lvars l; termin -> l; endprocedure -> lp_readline;
+length(lp_journal) -> pj3;
+lp_phrase_round(5, "train", true);
+check('end of input ends the round and records nothing', length(lp_journal), pj3);
+realread3 -> lp_readline;
+
+"student" -> lp_user;
 g_lang -> lp_lang; g_level -> lp_level; g_user -> lp_user; g_journal -> lp_journal;
 
 sysobey('rm -rf ' <> tmpdir);

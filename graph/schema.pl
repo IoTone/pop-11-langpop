@@ -82,6 +82,10 @@ generated(none, none, none, 0, none).
 % unknown(_, error) above rather than failing.  This one matches nothing.
 rank(none, none, 0).
 
+% Same reason again, for situation/2: only the phrase lists state one, and
+% a graph with no phrase list has none to give.  Matches no real phrase.
+situation(none, none).
+
 content_built(Lang, Level) :- generated(_, Lang, Level, N, _), N > 0.
 
 % A level that declares an exit criterion but holds no items.  Not a
@@ -250,6 +254,7 @@ index :- photo(I, P), lp_photo(I, P), fail.
 index :- depicts(I, T), lp_depict(I, yes, T), fail.
 index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
+index :- situation(I, S), lp_situ(I, S), fail.
 index :- ladder(Lang, N, Level), lp_ladder(Lang, N, Level), fail.
 index :- exit(Lang, Level, C, Th, Ms), lp_exit(Lang, Level, C, Th, Ms), fail.
 index :- resource(R, Lang, Kind, Target, Url, Checked),

@@ -94,6 +94,15 @@ A2 words with the pre-school sound work running alongside.
 Being asked something again a day after getting it right is the review
 schedule working. The gap widens each time you are right.
 
+## Phrases only, and the time attack
+
+If you want the sentences for a situation and not the course, skip the
+ladder: `:phrases` lists the scenarios (trains, the hotel, food ...) and
+`:phrases train` practises one. `:attack train` adds a clock: 8 seconds
+for each phrase, and no answer in time is wrong. `:attack 5 train` is
+tighter. It is for the long pause before a person who is waiting; nothing
+in it changes your level.
+
 ## 5. Coming back
 
 ```sh
