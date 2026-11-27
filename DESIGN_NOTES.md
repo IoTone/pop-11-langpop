@@ -4475,3 +4475,27 @@ and the on reading as the katakana. Both are accepted; only the first
 was said. The reveal now gives both ("It is おもり or ケン"). Choosing
 the kun reading a learner is likely to meet is the importer's job and
 is not done.
+
+## Open after the 2026-11-26 wording pass
+
+Picked up from a session that was working in the poplog repository;
+what it changed is in c85b2f2 and the two sections above.
+
+- Read the 24 trap_pick/4 options in graph/en/items.pl. The 12 Japanese
+  ones need a native speaker, like graph/*/travel.pl.
+- Decide the trap shape for the ten traps where the word shown is the
+  right English (`slim`) and the false friend (`smart`) is only the
+  distractor's source. Asking the katakana and offering the two English
+  words would test the trap directly.
+- `:help` still says "the exit criteria of this level, measured" and
+  ":why -- the derivation: prerequisites, source, belief"; `:plan`
+  prints "(belief 0.0)". Same plain-English pass as :status.
+- The booklet (sheet.p, zine_status_text) still prints criterion terms
+  as headings; lp_crit_plain is there to use.
+- import.p keeps the first kun reading in kanjidic's order as a kanji's
+  hiragana form, often the rare one (権 おもり). The reveal now says both
+  readings; choosing the common one is the importer's job.
+- A full no-content suite run once failed test_langpop_dump while it
+  passed alone and on two reruns. Not reproduced.
+- Should placement ask more than four questions per level before
+  taking hundreds of items as known? Not decided.
