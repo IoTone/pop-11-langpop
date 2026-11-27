@@ -257,6 +257,40 @@ trap(t_restruct, 'layoff',    'リストラ',
 trap(t_soft,     'software',  'ソフト',
      'soft is the opposite of hard -- ソフト is software',              'ソフトウェア').
 
+% trap_pick(Id, ReaderLang, Right, Wrong) -- the meaning question, in the
+% language the student reads.  Asked with the two glosses above, it
+% offered the English explanation against the word's own Japanese
+% translation -- 客への奉仕 for `service`, which is CORRECT -- and marked
+% only the English one right, so a Japanese reader who knew the word
+% was told they did not.  Here the wrong option is the false friend's
+% sense: what the katakana means, or what the English word it came from
+% means.  The English explanation above is still the lesson, shown
+% after the answer.  The Japanese wants a native speaker's eye.
+trap_pick(t_mansion,  ja, '大邸宅',               '集合住宅').
+trap_pick(t_service,  ja, '客への奉仕',           '無料・おまけ').
+trap_pick(t_arbeit,   ja, 'アルバイト（短時間の仕事）', '正社員の仕事').
+trap_pick(t_consent,  ja, 'コンセント（差込口）', '同意').
+trap_pick(t_tension,  ja, '興奮した',             '緊張した').
+trap_pick(t_smart,    ja, '細い',                 '頭のいい').
+trap_pick(t_naive,    ja, '繊細な',               '世間知らずな').
+trap_pick(t_viking,   ja, 'バイキング料理',       '北欧の海賊').
+trap_pick(t_claim,    ja, '苦情',                 '権利の主張').
+trap_pick(t_manner,   ja, '礼儀',                 'やり方').
+trap_pick(t_restruct, ja, '解雇',                 '組織の再編').
+trap_pick(t_soft,     ja, 'ソフトウェア',         '柔らかい').
+trap_pick(t_mansion,  en, 'a very large house',               'an apartment building').
+trap_pick(t_service,  en, 'work done for a customer',         'free of charge').
+trap_pick(t_arbeit,   en, 'working fewer hours than a full job', 'a full-time job').
+trap_pick(t_consent,  en, 'a socket in the wall for a plug',  'agreement').
+trap_pick(t_tension,  en, 'in high spirits',                  'under strain').
+trap_pick(t_smart,    en, 'thin, in a good way',              'clever').
+trap_pick(t_naive,    en, 'easily hurt or upset',             'too trusting').
+trap_pick(t_viking,   en, 'a meal where you serve yourself',  'a Norse seafarer').
+trap_pick(t_claim,    en, 'saying you are unhappy with something', 'saying something is yours by right').
+trap_pick(t_manner,   en, 'polite ways of behaving',          'a way of doing something').
+trap_pick(t_restruct, en, 'losing your job when a firm cuts staff', 'reorganising a business').
+trap_pick(t_soft,     en, 'computer programs',                'not hard').
+
 % The skill of distrusting the katakana reading.  Every trap feeds it,
 % and it is what exit(en, preschool, no_katakana_reading, ...) measures.
 item(no_katakana_reading, skill, en, preschool, own(contrast)).

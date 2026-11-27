@@ -4416,3 +4416,62 @@ wrong; it was found by reading the screen.
 Not done: the axis names themselves (`skill mora_sokuon`,
 `recognise katakana`) are still the criteria's identifiers, and the
 rest of the tutor's sentences have not had the same read.
+
+## :status in words, and a trap question with two right answers
+
+The criteria now have plain names. `:status`, the placement summary
+and its section headers printed the graph's terms --
+`recognise(hiragana)`, `skill(mora_sokuon)`, `vocabulary(50, read)` --
+and lists in Prolog brackets. A new fact, `criterion_means/3`, names
+the criteria a ladder spells out ("reading hiragana", "the small っ (a
+held beat)", "hearing r from l, v from b, and the other pairs"), and
+`lp_crit_plain` words the counts from their numbers ("50 words
+(reading)", "103 kanji (reading)"), so a ladder that adds
+`vocabulary(2500, read)` needs no new line. The term is still the key
+everywhere: lp_level_state's lists, the protocol (which gains a `says`
+field beside `criterion`), the booklet. Only what is printed changed.
+"Period" is "month" on screen, levels are named by their titles, a
+millisecond budget reads in seconds, and the "to work on" block no
+longer repeats every criterion before anything has been reviewed.
+That repetition was the table again, under another heading.
+
+One wording was tried and withdrawn. "No reviews yet" became "not
+started this month", and four answers later the screen still said
+not started: first teaching is not a review, so the sentence was
+false. It says "no reviews yet this month (69 to review)".
+
+Sitting an English placement to read the new summary turned up a
+scoring bug. The twelve loanword traps were asked with their two
+glosses as the options: the English explanation and the Japanese
+translation. The translation is correct (客への奉仕 *is* what
+`service` means), but only the English was marked right. A Japanese
+reader who knew the word was told they did not, which went into
+`no_katakana_reading` and into placement. The reveal also pasted the
+explanation into "It is …": "It is arbeit is German, not English --
+the English word is part-time."
+
+A trap is now asked with `trap_pick/4`: the right meaning against the
+false friend's sense, both in the language the student reads
+(`service`: 客への奉仕 against 無料・おまけ; for `--l1 en`, "work
+done for a customer" against "free of charge"). The English
+explanation is still the lesson, printed after every answer. The
+Japanese options need a native speaker's read, like `travel.pl`.
+
+One open question in the trap design is not settled here. For
+`mansion` and `service` the English word shown is the false friend
+itself, so the question tests the trap. For the other ten, the word
+shown is the right English (`slim`, `outlet`). The false friend
+(`smart`, `consent`) is only the distractor's source, so those ask the
+meaning of a word the katakana does not mislead about. Asking the
+katakana and offering the two English words (スマート: slim or
+smart?) would test the trap directly.
+
+
+The Japanese placement, sat on screen for the first time, read cleanly
+with the new names. It also showed the kanji reveal naming one reading
+only: "権 ... It is おもり". The importer keeps one kun reading, the
+first in kanjidic's order and often the rare one, as the hiragana form,
+and the on reading as the katakana. Both are accepted; only the first
+was said. The reveal now gives both ("It is おもり or ケン"). Choosing
+the kun reading a learner is likely to meet is the importer's job and
+is not done.

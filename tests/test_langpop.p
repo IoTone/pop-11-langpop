@@ -1039,18 +1039,30 @@ check('a sound cannot be checked by typing',
 check_false('and so it is not drillable', lp_drillable("s_r_l"));
 check_true('while a word is', lp_drillable("w_neko"));
 
-;;; The two options of a trap are its two meanings, and the answer is
-;;; whichever position the English one landed in.
+;;; The two options of a trap are its right meaning and the false
+;;; friend's, in the language the student reads.  They used to be its
+;;; two glosses, which are BOTH right -- 客への奉仕 is what `service`
+;;; means -- and only the English one was marked so.
 lvars (sh2, pr2, ans2, opts2) = lp_question("t_service", lp_primary("t_service"));
 check('prompt is the English word', pr2, 'service');
 check('two options', length(opts2), 2);
-;;; Against the graph's own gloss, not against a copy of its text: the
-;;; trap glosses were rewritten to carry the contrast, and an assertion
-;;; holding a literal fails for a reason that has nothing to do with what
-;;; it was checking.
-check('the answer points at the English meaning',
-      opts2(strnumber(hd(ans2))) sys_>< '',
-      lp_gloss_of("t_service", "en") sys_>< '');
+lvars (tp_r, tp_w) = lp_trap_pick("t_service", lp_learner_lang());
+check('the answer points at the right meaning',
+      opts2(strnumber(hd(ans2))) sys_>< '', tp_r);
+check('and the other is the false friend', 
+      opts2(if hd(ans2) = '1' then 2 else 1 endif) sys_>< '', tp_w);
+;;; Every trap has both, in both reader languages: a missing one would
+;;; make lp_question return none and the trap silently unaskable.
+lvars tp_i, tp_missing = [];
+for tp_i in lp_items do
+    nextunless(lp_term_str(lp_isrc(tp_i)) = 'own(loanword_trap)');
+    lvars tp_l;
+    for tp_l in [ja en] do
+        lvars (a1, a2) = lp_trap_pick(tp_i, tp_l);
+        unless a1 and a2 and a1 /= a2 then tp_missing <> [^tp_i] -> tp_missing endunless;
+    endfor;
+endfor;
+check('every trap has a right and a wrong meaning for both readers', tp_missing, []);
 
 ;;; ---------------------------------------- the confusions, on paper
 ;;; The reading half of a merge.  A learner whose ears do not separate
@@ -3362,22 +3374,21 @@ check_true('the key reaches all four positions over four asks',
            member('1', wq_seen) and member('2', wq_seen)
            and member('3', wq_seen) and member('4', wq_seen));
 
-;;; A LOANWORD TRAP keeps the old shape, and should: there the katakana
-;;; reading is the error under test, so `outlet` against コンセント is a
-;;; real question with one right answer.
+;;; A LOANWORD TRAP keeps its two-way shape: the right meaning against
+;;; the false friend's, so `outlet` is a socket and not agreement.
 wq("t_consent", "en", 0) -> (wq_sh, wq_pr, wq_an, wq_op);
 check('a trap is still a pick', wq_sh, "pick");
 check_true('with two options, not four', length(wq_op) == 2);
-;;; Not `the key has no kana`: the explanation itself NAMES the
-;;; katakana word -- 'consent means agreement -- a コンセント is an
-;;; outlet' -- so a script test passes for the wrong reason on one
-;;; option and fails on the other.  The two options are told apart by
-;;; what they SAY.
-check_true('and the english explanation is the key',
-           issubstring('is an outlet',
-                       wq_op(strnumber(hd(wq_an)))) /== false);
-check_true('while the bare katakana reading is the distractor',
-           wq_op(if hd(wq_an) = '1' then 2 else 1 endif) = 'コンセント');
+check_true('and the socket is the key',
+           issubstring('socket', wq_op(strnumber(hd(wq_an)))) /== false);
+check('while the false friend is the distractor',
+      wq_op(if hd(wq_an) = '1' then 2 else 1 endif), 'agreement');
+;;; and for a Japanese reader, the same question in Japanese
+wq("t_consent", "ja", 0) -> (wq_sh, wq_pr, wq_an, wq_op);
+check_true('a Japanese reader is asked in Japanese',
+           issubstring('差込口', wq_op(strnumber(hd(wq_an)))) /== false);
+check('with the false friend in Japanese too',
+      wq_op(if hd(wq_an) = '1' then 2 else 1 endif), '同意');
 
 ;;; The default is the flip it has always been, so nothing that worked
 ;;; before this moves.

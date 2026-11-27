@@ -401,5 +401,17 @@ level_says :- level_name(L, V, N, _), level_means(L, V, M),
     lp_take(n(L, V, N, M)), fail.
 level_says.
 
+% What an exit criterion is, in the same words.
+criterion_means(none, none, none).
+criterion_says :- criterion_means(L, C, M), L \== none,
+    lp_take(m(L, C, M)), fail.
+criterion_says.
+
+% A loanword trap's meaning question: see graph/en/items.pl.
+trap_pick(none, none, none, none).
+trap_picks :- trap_pick(I, L, R, W), I \== none,
+    lp_take(t(I, L, R, W)), fail.
+trap_picks.
+
 probes :- probe(S, F), S \== none, lp_take(p(S, F)), fail.
 probes.

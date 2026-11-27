@@ -999,6 +999,9 @@ define lp_ask(/* args */ name, arity) -> answers;
     rev(lp_taken) -> answers;
 enddefine;
 
+;;; Worded from the graph, cached, and dropped whenever it is reloaded.
+vars lp_crit_words = false, lp_crit_words_for = false, lp_trap_picks = false;
+
 define lp_index();
     ;;; The properties are cleared and not merely overwritten.  index/0
     ;;; only ever ASSIGNS, so a second load left every item of the first
@@ -1019,6 +1022,7 @@ define lp_index();
     false -> lp_edges_ready;
     clearproperty(lp_crit_cache);
     clearproperty(lp_place_cache);
+    false -> lp_crit_words; false -> lp_trap_picks;
     false -> lp_kanji_map_ready;
     lp_ask("index", 0).erase;
     rev(lp_items) -> lp_items;
@@ -4140,6 +4144,25 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
         -> (shape, prompt, answer, options);
 enddefine;
 
+;;; The right and wrong meaning of a trap for a reader of `lang`, or
+;;; false and false if the graph has none in that language.
+define lp_trap_pick(item, lang) -> (right, wrong);
+    lvars item, lang, right = false, wrong = false, t, p;
+    unless lp_trap_picks then
+        newproperty([], 32, [], "perm") -> lp_trap_picks;
+        for t in lp_ask("trap_picks", 0) do
+            prolog_deref(prolog_arg(1, t)) -> p;
+            [% prolog_deref(prolog_arg(2, t)),
+               prolog_full_deref(prolog_arg(3, t)) sys_>< '',
+               prolog_full_deref(prolog_arg(4, t)) sys_>< '' %]
+                :: lp_trap_picks(p) -> lp_trap_picks(p);
+        endfor;
+    endunless;
+    for t in lp_trap_picks(item) do
+        if hd(t) == lang then t(2) -> right; t(3) -> wrong; return endif;
+    endfor;
+enddefine;
+
 define lp_word_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, word, l1, key, en, ja,
           i, g, pool = [], picks = [], a, pos, out = [], want, at;
@@ -4148,13 +4171,13 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     returnunless(word);
     word sys_>< '' -> word;
 
-    ;;; The trap keeps its two glosses, and keeps lp_flip with them: the
-    ;;; question is which of the two readings is the English one.
+    ;;; A TRAP IS ITS RIGHT MEANING AGAINST THE FALSE FRIEND'S, both in
+    ;;; the language the student reads (trap_pick/4 in graph/en/items.pl
+    ;;; says why it is not its two glosses any more).  It keeps lp_flip,
+    ;;; so the key is not always in the same place.
     if lp_term_str(lp_isrc(item)) = 'own(loanword_trap)' then
-        lp_gloss_of(item, "en") -> en;
-        lp_gloss_of(item, "ja") -> ja;
+        lp_trap_pick(item, lp_learner_lang()) -> (en, ja);
         returnunless(en and ja);
-        en sys_>< '' -> en; ja sys_>< '' -> ja;
         lp_flip + 1 -> lp_flip;
         if lp_flip mod 2 == 1 then
             ("pick", word, ['1'], [^en ^ja])
@@ -4866,6 +4889,16 @@ define lp_drill(item, ch) -> done;
     ;;; A sentence is quoted: "It is Do you speak English?." reads as
     ;;; the tutor losing its place.
     if lp_kind(item) == "phrase" then '"' <> (shown sys_>< '') <> '"' -> shown endif;
+    ;;; A KANJI HAS TWO READINGS AND EITHER IS RIGHT.  Saying only the
+    ;;; first said "権 ... It is おもり": the importer's kun reading,
+    ;;; taken in kanjidic's order, is often the rare one, and the reading
+    ;;; a student meets in every compound (ケン) went unsaid.
+    if lp_kind(item) == "grapheme" and lp_form_of(item, "kanji")
+    and shape == "type" and lp_form_of(item, "hiragana")
+    and lp_form_of(item, "katakana") then
+        (lp_form_of(item, "hiragana") sys_>< '') <> ' or '
+            <> (lp_form_of(item, "katakana") sys_>< '') -> shown;
+    endif;
 
     ;;; THE PICTURE GOES UP BEFORE THE CLOCK STARTS.  Rasterising an SVG
     ;;; and pushing 20KB of base64 at a terminal takes a fifth of a
@@ -5088,6 +5121,12 @@ define lp_drill(item, ch) -> done;
                       if heard then ' -- ' <> (lp_any_form(item) sys_>< '')
                       else '' endif %]);
         endif;
+    endif;
+    ;;; A trap's lesson is why the katakana misleads, which neither
+    ;;; option says: said after every answer, right ones included.
+    if not(late) and lp_term_str(lp_isrc(item)) = 'own(loanword_trap)'
+    and lp_gloss_of(item, "en") then
+        printf('  (%p: %p)\n', [% lp_any_form(item), lp_gloss_of(item, "en") %]);
     endif;
     lp_undo_stop();
     lp_say_after(item, heard);
@@ -5679,6 +5718,79 @@ define lp_level_means(l) -> s;
     lp_level_words(l) and (lp_level_words(l)(2) sys_>< '') -> s;
 enddefine;
 
+;;; A CRITERION BY NAME, FOR THE STUDENT.  :status printed the graph's
+;;; own terms -- recognise(hiragana), skill(mora_sokuon), vocabulary(50,
+;;; read) -- and a student cannot be expected to read Prolog to find out
+;;; what is holding them.  The term stays the key everywhere (the lists
+;;; lp_level_state returns, the protocol, the booklet); this is only what
+;;; gets printed.  Named criteria come from criterion_means/3 in each
+;;; ladder; counts are worded here from their own numbers, so a ladder
+;;; that adds vocabulary(2500, read) is named without a new line.
+define lp_crit_generic(c) -> s;
+    lvars c, s = false, f, n, ch;
+    returnunless(prolog_complexterm(c));
+    prolog_functor(c) -> f;
+    prolog_full_deref(prolog_arg(1, c)) -> n;
+    if prolog_arity(c) > 1 then prolog_full_deref(prolog_arg(2, c)) else false endif -> ch;
+    if f == "vocabulary" then
+        (n sys_>< '') <> ' words ' <> (if ch == "hear" then '(listening)' else '(reading)' endif) -> s;
+    elseif f == "kanji" then
+        (n sys_>< '') <> ' kanji (reading)' -> s;
+    elseif f == "coverage" then
+        if n == "listening" then 'following real speech' else 'reading real text' endif
+            <> ' (' <> (round(ch * 100) sys_>< '') <> '% of the words known)' -> s;
+    endif;
+enddefine;
+
+define lp_crit_load();
+    lvars t, e, c, s, named = [];
+    returnif(lp_crit_words and lp_crit_words_for == lp_lang);
+    for t in lp_ask("criterion_says", 0) do
+        nextunless(prolog_deref(prolog_arg(1, t)) == lp_lang);
+        named <> [[% lp_term_str(prolog_full_deref(prolog_arg(2, t))),
+                     prolog_full_deref(prolog_arg(3, t)) sys_>< '' %]] -> named;
+    endfor;
+    [% for e in lp_exits do
+           nextunless(hd(e) == lp_lang);
+           hd(tl(tl(e))) -> c;
+           lp_crit_generic(c) -> s;
+           if s then [% lp_term_str(c), s %] endif;
+       endfor %] <> named -> lp_crit_words;
+    lp_lang -> lp_crit_words_for;
+enddefine;
+
+;;; By the term's printed form, which is what a status row carries.
+;;; Anything unnamed is printed as it is rather than hidden.
+define lp_crit_plain(k) -> s;
+    lvars k, s = k, p;
+    lp_crit_load();
+    unless isstring(k) then lp_term_str(k) -> k; k -> s endunless;
+    for p in lp_crit_words do
+        if hd(p) = k then hd(tl(p)) -> s endif;   ;;; last wins: named over generic
+    endfor;
+enddefine;
+
+;;; A list of them, as a sentence: "a, b and c".
+define lp_crit_list(l) -> s;
+    lvars l, s = '', i, n = length(l);
+    for i from 1 to n do
+        s <> lp_crit_plain(l(i)) -> s;
+        if i == n - 1 then s <> ' and ' -> s
+        elseif i < n then s <> ', ' -> s endif;
+    endfor;
+enddefine;
+
+;;; A placement axis is named 'recognise katakana' or 'skill dakuten';
+;;; the criterion it stands for has the plain name.
+define lp_axis_plain(name) -> s;
+    lvars name, s = name, i;
+    if isstartstring('recognise ', s) or isstartstring('skill ', s) then
+        locchar(`\s`, 1, s) -> i;
+        lp_crit_plain(substring(1, i - 1, s) <> '('
+                      <> allbutfirst(i, s) <> ')') -> s;
+    endif;
+enddefine;
+
 define lp_place_says(r) -> s;
     lvars r, s;
     if     r(2)             then 'known up to ' <> lp_level_title(r(2))
@@ -5692,7 +5804,7 @@ define lp_place_show();
     lvars r, rows = lp_place_report(), lv;
     printf('\n  Here is what I found.\n');
     for r in rows do
-        printf('    %p: %p\n', [% r(1), lp_place_says(r) %]);
+        printf('    %p: %p\n', [% lp_axis_plain(r(1)), lp_place_says(r) %]);
     endfor;
     lp_place_level() -> lv;
     if lv then
@@ -5735,7 +5847,7 @@ define lp_place_run();
         ;;; printed only when it changes, so the conversation still reads
         ;;; as sections rather than as forty separate questions.
         unless last = (ax(1) sys_>< '') <> '/' <> (lv sys_>< '') then
-            printf('\n  -- %p, %p level\n', [% ax(1), lp_level_title(lv) %]);
+            printf('\n  -- %p, %p level\n', [% lp_axis_plain(ax(1)), lp_level_title(lv) %]);
             (ax(1) sys_>< '') <> '/' <> (lv sys_>< '') -> last;
         endunless;
         quitunless(lp_drill(hd(its), lp_primary(hd(its))));
@@ -6069,29 +6181,34 @@ enddefine;
 
 ;;; The English wording, which is what the TUI prints.  The booklet has
 ;;; its own, in the language its reader can read.
+define lp_secs(ms) -> s;
+    lvars ms, s;
+    if ms rem 1000 == 0 then ms div 1000 else ms / 1000.0 endif sys_>< '' -> s;
+enddefine;
+
 define lp_status_text(r) -> txt;
     lvars r, txt;
     if     r(2) == "counted" then
-        sprintf('%p of %p %ps mastered (%p in the graph)',
+        sprintf('%p of %p %ps learned (%p available)',
                 [% r(3), r(4), r(6), r(5) %])
     elseif r(2) == "audio" then
-        sprintf('cannot be checked here -- needs audio (%p in the graph)',
-                [% r(5) %])
+        sprintf('cannot be checked on this machine -- it needs sound (%p %ps)',
+                [% r(5), r(6) %])
     elseif r(2) == "covered" then
         sprintf('%p%% of running text, over %p words (%p, need %p%%)',
                 [% r(3), r(5), r(6), r(4) %])
     elseif r(2) == "unbuilt" then
-        'needs the content build (not measured yet)'
+        'not measured yet -- the material for it is not installed'
     elseif r(6) == 0 and r(9) == 0 then
         ;;; Nothing to read yet rather than nought per cent.  A student
         ;;; who has not been asked anything this period has not failed
         ;;; it, and 0% on screen says they have.
-        sprintf('no reviews yet this period (needs %p)', [% r(8) %])
+        sprintf('no reviews yet this month (%p to review)', [% r(8) %])
     elseif r(6) == 0 then
-        sprintf('all %p settled, nothing owed this period', [% r(9) %])
+        sprintf('all %p known for good, nothing to do this month', [% r(9) %])
     else
-        sprintf('%p%% right, %p%% within %pms at the latest review; %p reviewed and %p settled of %p (need %p)',
-                [% r(3), r(4), r(5), r(6), r(9), r(8), r(7) %])
+        sprintf('%p%% right, %p%% within %p seconds; %p of %p reviewed this month, %p known for good (need %p%%)',
+                [% r(3), r(4), lp_secs(r(5)), r(6), r(8), r(9), r(7) %])
     endif -> txt;
 enddefine;
 
@@ -6734,8 +6851,11 @@ define lp_status_work();
             -> (acc, fast, rd, misses);
         length(items) - rd - lp_settled_count(items) -> n;
         nextif(misses == [] and n <= 0);
+        ;;; Nothing reviewed yet is already what the line above says;
+        ;;; repeating every criterion here buried the ones with a name.
+        nextif(misses == [] and rd == 0);
         unless said then
-            printf('\n    to work on (slow or missed at the latest review) -- :drill practises them:\n');
+            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
             true -> said;
         endunless;
         ;;; A set of one is the criterion itself: naming the item again
@@ -6748,12 +6868,12 @@ define lp_status_work();
                else (lp_any_form(m(1)) sys_>< '') <> ' ' <> x
                endif
            endfor %] -> shown;
-        printf('      %p: ', [% lp_term_str(c) %]);
+        printf('      %p: ', [% lp_crit_plain(c) %]);
         if shown /== [] then
             for x in shown do printf('%p  ', [^x]) endfor;
         endif;
         if n > 0 then
-            printf('(%p not reviewed yet this period)', [^n]);
+            printf('(%p not reviewed yet this month)', [^n]);
         endif;
         printf('\n');
     endfor;
@@ -6761,15 +6881,18 @@ enddefine;
 
 define lp_status();
     lvars r;
-    printf('\n  %p, %p -- level %p, period %p\n',
-           [% lp_display or (lp_user sys_>< ''), lp_lang, lp_level,
-              lp_period_n %]);
+    printf('\n  %p, learning %p -- %p level, month %p\n',
+           [% lp_display or (lp_user sys_>< ''),
+              if lp_lang == "ja" then 'Japanese' elseif lp_lang == "en" then 'English'
+              else lp_lang endif,
+              lp_level_title(lp_level), lp_period_n %]);
     printf('    learning for: %p%p\n',
            [% lp_goal(),
               if lp_goal_set_for() then ''
-              else ' (assumed -- :goal to tell me)' endif %]);
+              else ' (a guess -- :goal tells me)' endif %]);
+    printf('\n    To finish this level:\n');
     for r in lp_status_rows() do
-        printf('    %p: %p\n', [% r(1), lp_status_text(r) %]);
+        printf('    %p: %p\n', [% lp_crit_plain(r(1)), lp_status_text(r) %]);
     endfor;
     if lp_goal() == "travel" then
         lvars pr, ph, pt;
@@ -6796,14 +6919,14 @@ define lp_status();
     [% for q in lexcused do unless member(q, aside) then q endunless endfor %]
         -> lexcused;
     if aside /== [] then
-        printf('    outside your goal (%p), so not holding you up: %p\n',
-               [% lp_goal(), aside %]);
+        printf('    not needed for your goal (%p): %p\n',
+               [% lp_goal(), lp_crit_list(aside) %]);
     endif;
     if lexcused /== [] then
         ;;; By name, every time.  Excusing something quietly would be
         ;;; the comfortable averaging the tiers exist to prevent.
-        printf('    not checkable here, so not holding you up: %p\n',
-               [^lexcused]);
+        printf('    not checked on this machine, so not holding you back: %p\n',
+               [% lp_crit_list(lexcused) %]);
     endif;
     ;;; Able to, and not doing it: said, so that "0 of 50 by ear" is not
     ;;; read as fifty words nobody has learned.
@@ -6814,17 +6937,19 @@ define lp_status();
     endif;
     if lpassed then
         printf('    %p is finished%p\n',
-               [% lp_level,
+               [% lp_level_title(lp_level),
                   if lp_level_next() then
-                      ' -- ' sys_>< (lp_level_next() sys_>< '') sys_>< ' is next'
+                      ' -- ' sys_>< lp_level_title(lp_level_next()) sys_>< ' is next'
                   else ' -- and it is the top of the ladder' endif %]);
-    elseif lunmet /== [] then
-        printf('    still to finish %p: %p\n', [% lp_level, lunmet %]);
+    elseif lunmet /== [] and lmet /== [] then
+        ;;; Only when some are done: with none met, it is the table again.
+        printf('    still to do before %p is finished: %p\n',
+               [% lp_level_title(lp_level), lp_crit_list(lunmet) %]);
     endif;
-    printf('    %p items ready to teach now', [% length(lp_plan()) %]);
+    printf('    %p new things ready to learn', [% length(lp_plan()) %]);
 ;;; `owed` and not `rev`, which is a procedure in this language.
     lvars owed = lp_review_count();
-    if owed > 0 then printf(', %p waiting to come round again', [% owed %]) endif;
+    if owed > 0 then printf(', and %p to review', [% owed %]) endif;
     printf('\n');
     ;;; Nothing owed today is not the same as nothing left to do, and a
     ;;; student who has just mastered everything in sight should be told

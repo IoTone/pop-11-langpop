@@ -731,8 +731,8 @@ set has to have been reviewed this period, so nothing passes on a sample.
 `:status` names the items holding a criterion back:
 
 ```
-    to work on (slow or missed at the latest review):
-      recognise(hiragana): は  つ  か  ん  め wrong  こ wrong  (9 not reviewed yet this period)
+    To work on (slow or missed last time) -- :drill practises them:
+      reading hiragana: は  つ  か  ん  め wrong  こ wrong  (9 not reviewed yet this month)
 ```
 
 `:drill` asks exactly those items, now, and says how long each answer took

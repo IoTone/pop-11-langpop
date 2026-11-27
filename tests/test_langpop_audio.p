@@ -1007,8 +1007,8 @@ check_true('with its options intact', length(hopt) == 2);
 ;;; question is internally consistent.
 check_true('the answer is one of the two options it offered',
            member(hd(hans), ['1' '2']) /== false);
-check_true('and the gloss pair is what it offers',
-           member(lp_gloss_of("t_mansion", "en") sys_>< '',
+check_true('and the trap pair is what it offers',
+           member(lp_trap_pick("t_mansion", lp_learner_lang()).erase,
                   [% lvars oo; for oo in hopt do oo sys_>< '' endfor %])
            /== false);
 ;;; A phrase for a trip, by ear: the sentence is played whole and the

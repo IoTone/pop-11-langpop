@@ -75,8 +75,12 @@ for i in lp_items do
     endif;
 endfor;
 if w then
-    lvars en = lp_gloss_of(w, "en") sys_>< '',
-          ja = lp_gloss_of(w, "ja") sys_>< '';
+    ;;; The first such word is a loanword trap, whose options are its
+    ;;; right and wrong meanings (trap_pick/4), not its two glosses.
+    lvars (en, ja) = lp_trap_pick(w, lp_learner_lang());
+    unless en then
+        lp_gloss_of(w, "en") sys_>< '' -> en; lp_gloss_of(w, "ja") sys_>< '' -> ja;
+    endunless;
     check('the right text in first place is 1',
           ora_truth(w, 'pick', '', [^en ^ja]), ['1']);
     check('and in second place is 2',

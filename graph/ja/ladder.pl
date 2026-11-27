@@ -33,6 +33,17 @@ level_means(ja, n3, 'intermediate Japanese: the bridge to everyday material').
 level_means(ja, n2, 'upper-intermediate Japanese: newspapers, and speech at natural speed').
 level_means(ja, n1, 'advanced Japanese').
 
+% criterion_means(Lang, Criterion, Plain) -- an exit criterion as :status
+% and placement name it to a student.  The term is the key and stays in
+% the graph; nobody should have to read skill(mora_sokuon) to know what
+% is holding them.  Counts (vocabulary, kanji) are worded by langpop.p
+% from their numbers and need no line here.
+criterion_means(ja, recognise(hiragana), 'reading hiragana').
+criterion_means(ja, recognise(katakana), 'reading katakana').
+criterion_means(ja, skill(mora_count),   'counting the beats in a word').
+criterion_means(ja, skill(mora_sokuon),  'the small っ (a held beat)').
+criterion_means(ja, skill(dakuten),      'the marks that change a sound (か/が, は/ぱ)').
+
 % exit(Lang, Level, Criterion, Threshold, LatencyMs)
 %
 % The latency is not decoration.  A student who works out か from a chart

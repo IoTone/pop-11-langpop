@@ -1298,6 +1298,7 @@ define lp_m_status(msg) -> res;
            if prolog_complexterm(c) and prolog_functor(c) == "vocabulary" then
                lvars vch = prolog_deref(prolog_arg(2, c));
                jsonrpc_obj([% 'criterion', lp_term_str(c),
+                              'says', lp_crit_plain(c),
                               'kind', 'count',
                               'channel', lp_jkey(vch),
                               ;;; A client must be able to tell "zero so
@@ -1318,6 +1319,7 @@ define lp_m_status(msg) -> res;
            elseif prolog_complexterm(c) and prolog_functor(c) == "kanji" then
                lvars kch = prolog_deref(prolog_arg(2, c));
                jsonrpc_obj([% 'criterion', lp_term_str(c),
+                              'says', lp_crit_plain(c),
                               'kind', 'count',
                               'channel', lp_jkey(kch),
                               'verifiable', lp_verifiable(kch) and true,
@@ -1326,6 +1328,7 @@ define lp_m_status(msg) -> res;
                               'in_graph', lp_count_items("kanji") %])
            elseif prolog_complexterm(c) and prolog_functor(c) == "coverage" then
                jsonrpc_obj([% 'criterion', lp_term_str(c),
+                              'says', lp_crit_plain(c),
                               'kind', 'coverage',
                               'note', 'needs the content build' %])
            else
@@ -1348,6 +1351,7 @@ define lp_m_status(msg) -> res;
                ;;; the percentage is made of.
                lp_blend(acc, fast, n, settled) -> (acc, fast);
                jsonrpc_obj([% 'criterion', lp_term_str(c),
+                              'says', lp_crit_plain(c),
                               'kind', 'measured',
                               'accuracy', acc,
                               'within_latency', fast,

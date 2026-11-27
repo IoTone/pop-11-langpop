@@ -35,6 +35,12 @@ level_means(en, b1, 'intermediate English: enough for most everyday situations')
 level_means(en, b2, 'upper-intermediate English: the level most employers ask for').
 level_means(en, c1, 'advanced English').
 
+% criterion_means(Lang, Criterion, Plain) -- see graph/ja/ladder.pl.
+criterion_means(en, sound_contrasts,     'hearing r from l, v from b, and the other pairs').
+criterion_means(en, no_katakana_reading, 'English words that do not mean their katakana').
+criterion_means(en, final_consonants,    'ending a word without an extra vowel').
+criterion_means(en, written_confusions,  'telling apart words that sound alike').
+
 % band(Lang, Level, TotalMin, TotalMax)
 band(en, a1, 120, 225).
 band(en, a2, 225, 550).

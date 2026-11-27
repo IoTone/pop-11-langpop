@@ -551,20 +551,27 @@ define show_why(item);
            [% p(w, 'belief'), p(w, 'channel'), p(w, 'mastery_threshold') %]);
 enddefine;
 
+;;; The plain name a server gives a criterion, or its term from an
+;;; older server that does not.
+define lp_c_says(c) -> s;
+    lvars c, s = p(c, 'says');
+    unless s then p(c, 'criterion') -> s endunless;
+enddefine;
+
 define show_status();
     lvars st = rpc('langpop/status', jsonrpc_obj([% 'session_id', lp_sid %])), c;
     returnunless(st);
-    printf('\n  %p, %p -- level %p, period %p\n',
+    printf('\n  %p, %p -- level %p, month %p\n',
            [% p(st, 'display_name'), p(st, 'language'), p(st, 'level'),
               p(st, 'period') %]);
     if p(st, 'goal') then
         printf('    learning for: %p%p\n',
                [% p(st, 'goal'),
                   if p(st, 'goal_assumed') == true
-                  then ' (assumed -- :goal to tell me)' else '' endif %]);
+                  then ' (a guess -- :goal tells me)' else '' endif %]);
     endif;
     if datalength(p(st, 'outside_goal') or {}) > 0 then
-        printf('    outside your goal, so not holding you up:');
+        printf('    not needed for your goal:');
         for c in_vector p(st, 'outside_goal') do printf(' %p', [^c]) endfor;
         printf('\n');
     endif;
@@ -573,19 +580,19 @@ define show_status();
             ;;; Nothing to read yet rather than nought per cent: a
             ;;; student who has not been asked anything this period has
             ;;; not failed it.
-            printf('    %p: no reviews yet this period (needs %p)\n',
-                   [% p(c, 'criterion'), p(c, 'need') %]);
+            printf('    %p: no reviews yet this month (%p to review)\n',
+                   [% lp_c_says(c), p(c, 'need') %]);
         elseif p(c, 'kind') = 'measured' then
-            printf('    %p: %p%% right, %p%% within %pms at the latest review, %p of %p reviewed (need %p)\n',
-                   [% p(c, 'criterion'), round(p(c, 'accuracy') * 100),
+            printf('    %p: %p%% right, %p%% within %pms, %p of %p reviewed this month (need %p%%)\n',
+                   [% lp_c_says(c), round(p(c, 'accuracy') * 100),
                       round(p(c, 'within_latency') * 100), p(c, 'latency_ms'),
                       p(c, 'answers'), p(c, 'need'),
                       round(p(c, 'threshold') * 100) %]);
         elseif p(c, 'kind') = 'count' then
             printf('    %p: %p of %p\n',
-                   [% p(c, 'criterion'), p(c, 'have'), p(c, 'want') %]);
+                   [% lp_c_says(c), p(c, 'have'), p(c, 'want') %]);
         else
-            printf('    %p: %p\n', [% p(c, 'criterion'), p(c, 'note') %]);
+            printf('    %p: %p\n', [% lp_c_says(c), p(c, 'note') %]);
         endif;
     endfor;
     ;;; What holds each criterion, by name, as the server reports it.
@@ -595,10 +602,10 @@ define show_status();
         nextunless(datalength(p(c, 'to_work_on') or {}) > 0
                    or (p(c, 'not_reviewed') or 0) > 0);
         unless said then
-            printf('\n    to work on (slow or missed at the latest review) -- :drill practises them:\n');
+            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
             true -> said;
         endunless;
-        printf('      %p: ', [% p(c, 'criterion') %]);
+        printf('      %p: ', [% lp_c_says(c) %]);
         p(c, 'need') == 1 -> one;
         for w in_vector (p(c, 'to_work_on') or {}) do
             if one then
@@ -609,13 +616,13 @@ define show_status();
             endif;
         endfor;
         if (p(c, 'not_reviewed') or 0) > 0 then
-            printf('(%p not reviewed yet this period)', [% p(c, 'not_reviewed') %]);
+            printf('(%p not reviewed yet this month)', [% p(c, 'not_reviewed') %]);
         endif;
         printf('\n');
     endfor;
-    printf('    %p items ready to teach now', [% p(st, 'ready_count') %]);
+    printf('    %p new things ready to learn', [% p(st, 'ready_count') %]);
     if (p(st, 'reviews_due') or 0) > 0 then
-        printf(', %p waiting to come round again', [% p(st, 'reviews_due') %]);
+        printf(', and %p to review', [% p(st, 'reviews_due') %]);
     endif;
     printf('\n');
     ;;; Nothing owed today is not nothing left to do, and the server
