@@ -1,7 +1,7 @@
-% tests/bad.pl -- a graph that is wrong in seven ways.
+% tests/bad.pl -- a graph that is wrong in eight ways.
 %
-% Compiled LAST by the test suite, which replaces item/5, form/3 and
-% requires/2 wholesale (Poplog Prolog consults are reconsults), so these
+% Compiled LAST by the test suite, which replaces item/5, form/3,
+% requires/2 and reply/2 wholesale (Poplog Prolog consults are reconsults), so these
 % facts are the only graph in scope while the checks run.  Without this
 % file the integrity suite would pass on an empty set of rules and nobody
 % would notice.
@@ -28,3 +28,4 @@ requires(b_cycle2, b_cycle1).
 requires(b_ok,     b_missing).                        % requires_unknown_item
 requires(b_en,     b_ok).                             % requires_crosses_language
 requires(b_low,    b_ok).                             % requires_from_above
+reply(b_ok,       b_missing).                        % reply_not_a_phrase

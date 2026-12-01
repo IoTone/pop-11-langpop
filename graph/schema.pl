@@ -86,6 +86,10 @@ rank(none, none, 0).
 % a graph with no phrase list has none to give.  Matches no real phrase.
 situation(none, none).
 
+% And for reply/2: what a traveller can say back to what is said to them.
+% Only a phrase list that has exchanges states any.
+reply(none, none).
+
 content_built(Lang, Level) :- generated(_, Lang, Level, N, _), N > 0.
 
 % A level that declares an exit criterion but holds no items.  Not a
@@ -154,6 +158,15 @@ why(_).
 % --- Integrity -----------------------------------------------------------
 % Checks the test suite runs over whatever graph is loaded.  Each one
 % enumerates violations; no answers means the graph is sound.
+
+% A reply joins two phrases of one language.  The drill shows the first
+% and offers the second, so either end missing is a question with a hole
+% in it.
+violation(reply_not_a_phrase(C, R)) :-
+    reply(C, R), C \== none,
+    ( \+ item(C, phrase, _, _, _) ; \+ item(R, phrase, _, _, _) ).
+violation(reply_crosses_language(C, R)) :-
+    reply(C, R), item(C, _, L1, _, _), item(R, _, L2, _, _), L1 \== L2.
 
 violation(level_not_on_ladder(I, Lang, Level)) :-
     item(I, _, Lang, Level, _), \+ ladder(Lang, _, Level).
@@ -255,6 +268,7 @@ index :- depicts(I, T), lp_depict(I, yes, T), fail.
 index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
 index :- situation(I, S), lp_situ(I, S), fail.
+index :- reply(C, R), lp_reply(C, R), fail.
 index :- ladder(Lang, N, Level), lp_ladder(Lang, N, Level), fail.
 index :- exit(Lang, Level, C, Th, Ms), lp_exit(Lang, Level, C, Th, Ms), fail.
 index :- resource(R, Lang, Kind, Target, Url, Checked),

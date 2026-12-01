@@ -2495,11 +2495,11 @@ check('and the level', lp_level, "preschool");
 check('the shipped graph has no violations', lp_check(), []);
 
 
-;;; Then a graph that is wrong in seven ways, so the checks above are
+;;; Then a graph that is wrong in eight ways, so the checks above are
 ;;; known not to be vacuous.  This replaces item/5, form/3 and requires/2.
 ;;;
 ;;; It proves one more thing since check(graph) got its own tables: that
-;;; those tables are built FRESH.  Three of the seven violations below
+;;; those tables are built FRESH.  Three of the eight violations below
 ;;; are now found by asking an index rather than the clause store, and
 ;;; the index for the graph this file replaces knows nothing of b_en or
 ;;; b_cycle1 -- so if check(graph) read a cache instead of building one,
@@ -2514,7 +2514,8 @@ endfor;
 check('every integrity check fires on a broken graph',
       sort(kinds),
       [cycle item_without_form item_without_source level_not_on_ladder
-       requires_crosses_language requires_from_above requires_unknown_item]);
+       reply_not_a_phrase requires_crosses_language requires_from_above
+       requires_unknown_item]);
 
 ;;; ------------------------------------------------------- persistence
 ;;; Assignments are the one thing that MUST outlive a session: the work
@@ -3857,7 +3858,7 @@ check_true('Japanese has them too', member("train", lp_phrase_situations()));
 "en" -> lp_lang;
 
 ;;; Saying it is the same question turned round.
-lvars sh, pr, an, op;
+lvars sh, pr, an, op, ok, secs, sit, say;
 false -> lp_phrase_say;
 lp_phrase_question("et_platform") -> (sh, pr, an, op);
 check('understanding shows the sentence', pr, 'Which platform is it?');
@@ -3869,8 +3870,57 @@ check('and offers sentences', op(strnumber(hd(an))) sys_>< '', 'Which platform i
 check('four of them', length(op), 4);
 false -> lp_phrase_say;
 
+;;; Replying: what is said to you is shown, and what you say back is
+;;; picked.  The one thing that must never happen is a second right
+;;; answer among the wrong ones.
+define no_other_reply(item) -> ok;
+    lvars item, ok = true, sh, pr, an, op, cue, r, o, n = 0, tries;
+    for tries from 1 to length(lp_cues(item)) * 4 do
+        lp_phrase_question(item) -> (sh, pr, an, op);
+        unless sh == "pick" then false -> ok; return endunless;
+        lp_reply_cue(item) -> cue;
+        unless pr = lp_any_form(cue) sys_>< '' then false -> ok; return endunless;
+        0 -> n;
+        for o in op do
+            for r in lp_replies(cue) do
+                if o = lp_any_form(r) sys_>< '' then n + 1 -> n endif;
+            endfor;
+        endfor;
+        unless n == 1 and op(strnumber(hd(an))) = lp_any_form(item) sys_>< '' then
+            false -> ok; return;
+        endunless;
+        lp_answered(item);
+    endfor;
+enddefine;
+
+"reply" -> lp_phrase_say;
+lp_phrase_question("er_cardplease") -> (sh, pr, an, op);
+check('replying shows what was said to you', pr, 'Cash or card?');
+check('and offers what to say back', op(strnumber(hd(an))) sys_>< '', 'Card, please.');
+check('among four', length(op), 4);
+check('a phrase that answers nothing cannot be asked so',
+      lp_drillable_on("et_platform", "read"), false);
+check_true('only the shop phrases that answer something are in a shop round',
+           length(lp_phrase_items("shop")) == 3
+           and member("er_nobag", lp_phrase_items("shop")));
+check('a scenario with no exchange has no reply round', lp_phrase_items("street"), []);
+check('a cue may have two answers', length(lp_replies("ec_allright")), 2);
+check('and an answer two cues', length(lp_cues("er_sick")), 2);
+lvars rp_i, rp_bad = [];
+for rp_i in lp_phrase_items(false) do
+    unless no_other_reply(rp_i) then rp_bad <> [^rp_i] -> rp_bad endunless;
+endfor;
+check('no reply question offers a second right answer, whichever cue is its turn',
+      rp_bad, []);
+check_true('the task line says it is a reply',
+           issubstring('REPLY', lp_task_line("er_cardplease", "read", "pick", 'Cash or card?')));
+false -> lp_phrase_say;
+check('the count of replies does not leave the direction set',
+      {% lp_phrase_replies("shop"), lp_phrase_say %}, {3 ^false});
+lp_phrase_args('reply shop', false) -> (ok, secs, sit, say);
+check('reply is a way to ask', {% ok, sit, say %}, {^true shop reply});
+
 ;;; Arguments, in any order; and a word that is none of them is refused.
-lvars ok, secs, sit, say;
 lp_phrase_args('5 train', true) -> (ok, secs, sit, say);
 check('seconds and a scenario', {% ok, secs, sit %}, {^true 5 train});
 check('English learners are asked to say it by default', say, true);

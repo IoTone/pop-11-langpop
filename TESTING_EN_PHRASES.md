@@ -1,6 +1,6 @@
 # Testing the English phrase practice
 
-For a tester who reads Japanese. About 20 minutes. You are testing two
+For a tester who reads Japanese. About 30 minutes. You are testing two
 things: **the program** (does it behave) and **the phrases** (are the
 English and the Japanese right). Please use a real terminal window, not a
 pipe or a recording: the live countdown only exists there.
@@ -37,7 +37,18 @@ Hill. Sound is not needed for this test.
    should come first.
 5. Answer correctly but after the time is up: it must count as wrong.
 
-## Part 3 (optional): the same over the network
+## Part 3: replying
+
+1. `:phrases`. Six scenarios should say how many phrases they have "to
+   reply with"; `street` has none.
+2. `:phrases shop reply`. The question is now English, something a clerk
+   says to you, and the four options are things to say back.
+3. `:attack 5 food reply`. Five seconds to answer a waiter.
+4. `:phrases street reply` should say there are no replies there.
+5. Miss one on purpose: the summary should show what was said and the
+   answer under it.
+
+## Part 4 (optional): the same over the network
 
 This is what a phone app will use. In one window:
 
@@ -52,7 +63,7 @@ and in another:
 ```
 
 Run `:attack 4 train` again. It should look and behave the same as Part
-2. If it feels *stricter* or *looser* than Part 2 at the same number of
+2 (and `:attack 5 shop reply` as Part 3). If it feels *stricter* or *looser* than Part 2 at the same number of
 seconds, say so: the server is doing the timing here and takes the
 network delay off.
 
@@ -67,6 +78,8 @@ network delay off.
   いますか。" "意味：この文の意味はどれですか。")
 - **Direction.** Which is harder for you, saying or understanding? Does
   "say it" (Japanese shown, pick the English) feel like real speaking?
+- **Replying.** Does `reply` feel closer to a real conversation than
+  `say`? Is reading four English answers in 5 seconds fair?
 - **Wrong options.** Is any wrong option so absurd it gives the answer
   away, or so similar it is unfair?
 - Anything that crashes: copy the screen.
@@ -118,6 +131,72 @@ them.
 | help | Where is the hospital? | 病院はどこですか |
 | help | I have lost my passport. | パスポートをなくしました |
 | help | Please call the police. | 警察を呼んでください |
+| basics | Where are you from? | どこから来ましたか |
+| basics | I am from Japan. | 日本から来ました |
+| basics | Do you speak English? | 英語を話せますか |
+| basics | I speak a little English. | 英語を少し話せます |
+| basics | Is this your first time here? | ここは初めてですか |
+| basics | Yes, it is my first time. | はい、初めてです |
+| basics | What is the purpose of your visit? | 訪問の目的は何ですか |
+| basics | I am here for sightseeing. | 観光で来ました |
+| train | Where are you travelling to? | どちらまで行きますか |
+| train | To London, please. | ロンドンまでお願いします |
+| train | Single or return? | 片道ですか、往復ですか |
+| train | A return ticket, please. | 往復切符をお願いします |
+| hotel | Here you are. | はい、どうぞ |
+| hotel | How many nights are you staying? | 何泊しますか |
+| hotel | Three nights. | 三泊です |
+| hotel | Do you have a reservation? | 予約はありますか |
+| hotel | Yes, the name is Tanaka. | はい、田中です |
+| food | To go, please. | 持ち帰りでお願いします |
+| food | How many people? | 何名様ですか |
+| food | There are four of us. | 四人です |
+| food | Are you ready to order? | ご注文はお決まりですか |
+| food | We need a little more time. | もう少し時間をください |
+| food | Anything to drink? | お飲み物はいかがですか |
+| food | Just water, please. | 水だけでお願いします |
+| food | How was everything? | お食事はいかがでしたか |
+| food | It was delicious, thank you. | おいしかったです。ありがとう |
+| shop | Card, please. | カードでお願いします |
+| shop | No bag, thank you. | 袋はいりません |
+| shop | Can I help you find anything? | 何かお探しですか |
+| shop | I am just looking, thank you. | 見ているだけです |
+| help | Are you all right? | 大丈夫ですか |
+| help | No, I need a doctor. | いいえ、医者が必要です |
+| help | What is wrong? | どうしましたか |
+| help | I feel sick. | 気分が悪いです |
+
+### The exchanges (for `reply`)
+
+For each row: would a person really answer that way? And is there any
+OTHER reply in this table that would also be a fair answer to the same
+line? That matters: the wrong options are taken from the other replies,
+so one that fits is a right answer the program marks wrong.
+
+| scenario | said to you | you say back |
+| --- | --- | --- |
+| basics | Where are you from? | I am from Japan. |
+| basics | Do you speak English? | I speak a little English. |
+| basics | Is this your first time here? | Yes, it is my first time. |
+| basics | What is the purpose of your visit? | I am here for sightseeing. |
+| train | Where are you travelling to? | To London, please. |
+| train | Single or return? | A return ticket, please. |
+| hotel | May I see your passport? | Here you are. |
+| hotel | How many nights are you staying? | Three nights. |
+| hotel | Do you have a reservation? | Yes, the name is Tanaka. |
+| food | For here or to go? | To go, please. |
+| food | How many people? | There are four of us. |
+| food | Are you ready to order? | We need a little more time. |
+| food | Are you ready to order? | Just water, please. |
+| food | Anything to drink? | Just water, please. |
+| food | Anything to drink? | We need a little more time. |
+| food | How was everything? | It was delicious, thank you. |
+| shop | Cash or card? | Card, please. |
+| shop | Do you need a bag? | No bag, thank you. |
+| shop | Can I help you find anything? | I am just looking, thank you. |
+| help | Are you all right? | No, I need a doctor. |
+| help | Are you all right? | I feel sick. |
+| help | What is wrong? | I feel sick. |
 
 Write corrections as `English → better English`, or `Japanese → better
 Japanese`. The files are `graph/en/travel.pl`, one line per phrase.

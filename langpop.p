@@ -174,6 +174,8 @@ vars
     lp_confs    = newproperty([], 256, [], "perm"),     ;;; item -> [[other why] ...]
     lp_skanjis  = newproperty([], 64, false, "perm"),   ;;; word -> kanji spelling
     lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
+    lp_cues     = newproperty([], 64, [], "perm"),      ;;; reply -> what it answers
+    lp_replies  = newproperty([], 64, [], "perm"),      ;;; cue -> what answers it
     lp_beliefs  = newproperty([], 1024, 0.0, "perm"),
     ;;; bkey -> {stage due}, the review ladder.  Up here with the other
     ;;; student state because the undo path, which is above the ladder
@@ -805,6 +807,19 @@ define :prolog lp_situ/2(i, sit, contn);
     chain(contn);
 enddefine;
 
+;;; reply/2 from the same lists: `cue` is said to the traveller and
+;;; `reply` is something they can say back.  Kept both ways round -- the
+;;; drill needs a reply's cues to ask it and a cue's replies to keep
+;;; every one of them out of the wrong options.
+define :prolog lp_reply/2(c, r, contn);
+    lvars c, r, contn, cue = prolog_deref(c), ans = prolog_deref(r);
+    unless cue == "none" then
+        lp_cues(ans) <> [^cue] -> lp_cues(ans);
+        lp_replies(cue) <> [^ans] -> lp_replies(cue);
+    endunless;
+    chain(contn);
+enddefine;
+
 define :prolog lp_conf/3(a, b, w, contn);
     lvars a, b, w, contn, x = prolog_deref(a), y = prolog_deref(b),
           why = prolog_full_deref(w);
@@ -1016,6 +1031,8 @@ define lp_index();
     false -> lp_photos_ready;
     clearproperty(lp_skanjis);
     clearproperty(lp_situs);
+    clearproperty(lp_cues);
+    clearproperty(lp_replies);
     clearproperty(lp_ranks);
     [] -> lp_items; [] -> lp_ladders; [] -> lp_exits; [] -> lp_rsrc;
     [] -> lp_gens;
@@ -4064,7 +4081,38 @@ enddefine;
 ;;; understand the sentence once it is in front of them and cannot find
 ;;; it when it is needed.  Set by the phrase round, never by the ladder,
 ;;; so the ladder's questions are what they always were.
+;;;
+;;; `reply` (the word "reply") is the third, and the nearest to the
+;;; street: what somebody else says is shown, in their language and with
+;;; no translation, and the student picks what to say back.  Nobody is
+;;; handed the meaning of what they want to say before they say it; they
+;;; are handed a clerk who has just asked 'Cash or card?' and is
+;;; waiting.  Only a phrase the graph gives a cue to (reply/2) can be
+;;; asked this way.
 vars lp_phrase_say = false;
+
+;;; What the phrase is asked as an answer TO, this time: its cues taken
+;;; in turn with the ask count.  False if it answers nothing.
+define lp_reply_cue(item) -> cue;
+    lvars item, cue = false, cues = lp_cues(item);
+    unless cues == [] then
+        cues((lp_asked(item) mod length(cues)) + 1) -> cue;
+    endunless;
+enddefine;
+
+;;; The replies that would be WRONG after `cue`: every reply of the
+;;; language but the ones the graph declares for it.  All of the declared
+;;; ones are left out and not only the key, or 'Card, please.' could be
+;;; marked wrong beside 'Cash, please.'.
+define lp_reply_pool(cue, lang) -> pool;
+    lvars cue, lang, pool, i, t, fits = lp_replies(cue);
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           nextif(lp_cues(i) == [] or member(i, fits));
+           lp_any_form(i) -> t;
+           if t and t /== i then t sys_>< '' endif;
+       endfor %] -> pool;
+enddefine;
 
 ;;; The sentences themselves, as the pool a `say` question draws its three
 ;;; wrong options from.  Keyed apart from the gloss pools.
@@ -4095,7 +4143,7 @@ enddefine;
 
 define lp_phrase_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, text, l1, key, g,
-          pool, picks = [], a, at, pos, i, out = [];
+          pool, picks = [], a, at, pos, i, out = [], cue;
     ("none", '', [], []) -> (shape, prompt, answer, options);
     lp_any_form(item) -> text;
     returnunless(text and text /== item);
@@ -4111,7 +4159,15 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
     key sys_>< '' -> key;
     ;;; Saying it: the meaning is what is shown, the sentence is the key,
     ;;; and the other sentences are the other options.
-    if lp_phrase_say then
+    if lp_phrase_say == "reply" then
+        ;;; Answering: what was said is shown, the sentence is the key,
+        ;;; and the other options are replies to something else.
+        lp_reply_cue(item) -> cue;
+        returnunless(cue and lp_any_form(cue) and lp_any_form(cue) /== cue);
+        text sys_>< '' -> key;
+        lp_any_form(cue) sys_>< '' -> text;
+        lp_reply_pool(cue, lp_ilang(item)) -> pool;
+    elseif lp_phrase_say then
         text sys_>< '' -> a;
         key -> text;
         a -> key;
@@ -4725,6 +4781,9 @@ define lp_task_line(item, ch, shape, prompt) -> s;
         if lp_mix_of(item) then
             lp_task_pair('MEANING.  Which word means this?  Type its number.',
                          '意味：この意味の単語はどれですか。番号を書いてください。')
+        elseif k == "phrase" and lp_phrase_say == "reply" then
+            lp_task_pair('REPLY.  Someone says this to you.  What do you say back?  Type the number.',
+                         '返事：こう言われました。なんと答えますか。番号を書いてください。')
         elseif k == "phrase" and lp_phrase_say then
             lp_task_pair('SAY IT.  What would you say?  Type the number.',
                          '話す：なんと言いますか。番号を書いてください。')
@@ -6713,18 +6772,35 @@ define lp_phrase_pick(items, n) -> out;
     enduntil;
 enddefine;
 
+;;; How many of a situation's phrases (false: of them all) can be asked
+;;; as replies.
+define lp_phrase_replies(sit) -> n;
+    lvars sit, n;
+    dlocal lp_phrase_say = "reply";
+    length(lp_phrase_items(sit)) -> n;
+enddefine;
+
 define lp_phrase_listing();
-    lvars st, n, i, t = lp_phrase_items(false);
+    lvars st, n, r, t = lp_phrase_items(false), anyr = lp_phrase_replies(false) > 0;
     printf('\n  Scenarios (%p phrases in all):\n', [% length(t) %]);
     for st in lp_phrase_situations() do
-        0 -> n;
-        for i in lp_phrase_items(st) do n + 1 -> n endfor;
-        printf('    %p  (%p)\n', [% st, n %]);
+        length(lp_phrase_items(st)) -> n;
+        lp_phrase_replies(st) -> r;
+        if r > 0 then
+            printf('    %p  (%p, %p to reply with)\n', [% st, n, r %]);
+        else
+            printf('    %p  (%p)\n', [% st, n %]);
+        endif;
     endfor;
     printf('\n  :phrases <scenario>           practise them, no clock\n');
     printf('  :attack [secs] <scenario>     the same against a clock: %p seconds each\n',
            [% ATTACK_SECS %]);
-    printf('  add  say  or  understand  to choose the direction\n');
+    if anyr then
+        printf('  add  say,  understand  or  reply  to choose how they are asked\n');
+        printf('  reply: you are shown what someone says to you, and pick your answer\n');
+    else
+        printf('  add  say  or  understand  to choose the direction\n');
+    endif;
 enddefine;
 
 
@@ -6748,6 +6824,7 @@ define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
             endif;
             n -> secs;
         elseif w = 'say' then true -> say;
+        elseif w = 'reply' or w = 'answer' then "reply" -> say;
         elseif w = 'understand' or w = 'hear' then false -> say;
         elseif member(consword(w), lp_phrase_situations()) then consword(w) -> sit;
         else
@@ -6766,8 +6843,9 @@ define lp_phrase_round(secs, sit, say);
     ;;; on which way, and a phrase that cannot would end the round.
     lp_phrase_items(sit) -> items;
     if items == [] then
-        printf('  No phrases to practise%p.\n',
-               [% if sit then ' in ' <> (sit sys_>< '') else '' endif %]);
+        printf('  No %p to practise%p.\n',
+               [% if say == "reply" then 'replies' else 'phrases' endif,
+                  if sit then ' in ' <> (sit sys_>< '') else '' endif %]);
         return;
     endif;
     lp_phrase_pick(items, ROUND_SIZE) -> items;
@@ -6775,7 +6853,8 @@ define lp_phrase_round(secs, sit, say);
            [% if secs then 'TIME ATTACK' else 'Phrase practice' endif,
               length(items),
               if sit then ' -- ' <> (sit sys_>< '') else '' endif,
-              if say then 'say it' else 'what does it mean' endif %]);
+              if say == "reply" then 'what do you say back'
+              elseif say then 'say it' else 'what does it mean' endif %]);
     if secs then
         printf('  %p seconds for each.  No answer in time is wrong.\n', [% secs %]);
     endif;
@@ -6807,8 +6886,14 @@ define lp_phrase_round(secs, sit, say);
         printf('\n  Again, these:\n');
         for item in missed do
             lp_any_form(item) -> t;
-            printf('    %p   %p\n',
-                   [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+            if say == "reply" and lp_cues(item) /== [] then
+                printf('    %p\n', [% lp_any_form(hd(lp_cues(item))) %]);
+                printf('      -> %p   %p\n',
+                       [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+            else
+                printf('    %p   %p\n',
+                       [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+            endif;
         endfor;
         printf('  Run it again: those come first.\n');
     elseif secs and secs > 3 then
@@ -8038,7 +8123,8 @@ define lp_help();
     printf('  :progress        the last four weeks, a mark a day, and the trend\n');
     printf('  :drill           practise what :status says is slow -- unscored, timed\n');
     printf('  :phrases         practise phrases for a situation, with no course to follow\n');
-    printf('                   (add say or understand to choose the direction)\n');
+    printf('                   (add say, understand or reply to choose how they are asked;\n');
+    printf('                   reply shows what someone says to you)\n');
     printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
     printf('  :place           find out where you are, instead of guessing\n');
     printf('  :oops            that answer was an accident -- ask me again later\n');

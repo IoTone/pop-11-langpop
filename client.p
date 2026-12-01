@@ -365,7 +365,7 @@ define read_by(limit_ms, t0);
     readline() -> rd_line;
 enddefine;
 
-;;; `[secs] [scenario] [say|understand]`, in any order.  Only the number
+;;; `[secs] [scenario] [say|understand|reply]`, in any order.  Only the number
 ;;; is checked here; the scenario is the server's to know.
 define phrase_args(arg, timed) -> (limit, sit, dir);
     lvars arg, timed, limit = false, sit = false, dir = false, w, rest = arg, a2;
@@ -375,7 +375,7 @@ define phrase_args(arg, timed) -> (limit, sit, dir);
         uppertolower(w) -> w;
         if timed and strnumber(w) and isinteger(strnumber(w)) then
             strnumber(w) * 1000 -> limit
-        elseif w = 'say' or w = 'understand' then w -> dir
+        elseif w = 'say' or w = 'understand' or w = 'reply' then w -> dir
         else w -> sit
         endif;
     enduntil;
@@ -386,12 +386,22 @@ define show_scenarios();
     returnunless(l);
     printf('\n  Scenarios (%p phrases in all):\n', [% p(l, 'phrases') %]);
     for sc in_vector (p(l, 'scenarios') or {}) do
-        printf('    %p  (%p)\n', [% p(sc, 'name'), p(sc, 'phrases') %]);
+        if (p(sc, 'replies') or 0) > 0 then
+            printf('    %p  (%p, %p to reply with)\n',
+                   [% p(sc, 'name'), p(sc, 'phrases'), p(sc, 'replies') %]);
+        else
+            printf('    %p  (%p)\n', [% p(sc, 'name'), p(sc, 'phrases') %]);
+        endif;
     endfor;
     printf('\n  :phrases <scenario>           practise them, no clock\n');
     printf('  :attack [secs] <scenario>     the same against a clock: %p seconds each\n',
            [% (p(l, 'default_limit_ms') or 8000) div 1000 %]);
-    printf('  add  say  or  understand  to choose the direction\n');
+    if (p(l, 'replies') or 0) > 0 then
+        printf('  add  say,  understand  or  reply  to choose how they are asked\n');
+        printf('  reply: you are shown what someone says to you, and pick your answer\n');
+    else
+        printf('  add  say  or  understand  to choose the direction\n');
+    endif;
 enddefine;
 
 define show_round(r);
@@ -409,7 +419,12 @@ define show_round(r);
     if p(r, 'missed') and length(p(r, 'missed')) > 0 then
         printf('\n  Again, these:\n');
         for m in_vector p(r, 'missed') do
-            printf('    %p   %p\n', [% p(m, 'text'), p(m, 'gloss') %]);
+            if p(m, 'cue') then
+                printf('    %p\n      -> %p   %p\n',
+                       [% p(m, 'cue'), p(m, 'text'), p(m, 'gloss') %]);
+            else
+                printf('    %p   %p\n', [% p(m, 'text'), p(m, 'gloss') %]);
+            endif;
         endfor;
         printf('  Run it again: those come first.\n');
     elseif p(r, 'suggest_limit_ms') then
@@ -442,7 +457,8 @@ define do_phrases(arg, timed);
            [% if limit then 'TIME ATTACK' else 'Phrase practice' endif,
               p(r, 'size'),
               if p(r, 'scenario') then ' -- ' <> p(r, 'scenario') else '' endif,
-              if p(r, 'direction') = 'say' then 'say it' else 'what does it mean' endif %]);
+              if p(r, 'direction') = 'reply' then 'what do you say back'
+              elseif p(r, 'direction') = 'say' then 'say it' else 'what does it mean' endif %]);
     if limit then
         printf('  %p seconds for each.  No answer in time is wrong.\n', [% limit div 1000 %]);
     endif;

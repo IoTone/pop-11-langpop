@@ -1803,7 +1803,7 @@ enddefine;
 vars ta_plist = result('langpop/phrases', ta_pp([]));
 check_true('the scenarios are listed',
            length(ta_plist('scenarios')) >= 7 and ta_plist('scenarios')(1)('name') = 'basics');
-check('with how many phrases each holds', ta_plist('scenarios')(1)('phrases'), 6);
+check('with how many phrases each holds', ta_plist('scenarios')(2)('phrases'), 6);
 check('English learners say it by default', ta_plist('default_direction'), 'say');
 check('eight seconds by default', ta_plist('default_limit_ms'), 8000);
 check('and no round yet', ta_plist('round'), json_null);
@@ -1817,8 +1817,8 @@ check('and a direction that is neither',
       errcode('langpop/phrases.start', ta_pp(['direction' 'sideways'])), -32602);
 
 vars ta_prnd = result('langpop/phrases.start',
-                 ta_pp(['scenario' 'Train' 'limit_ms' 4000]))('round');
-check('a round of the trains', ta_prnd('scenario'), 'train');
+                 ta_pp(['scenario' 'Street' 'limit_ms' 4000]))('round');
+check('a round of the street', ta_prnd('scenario'), 'street');
 check('all six of them', ta_prnd('size'), 6);
 check('to be said', ta_prnd('direction'), 'say');
 check('not done', ta_prnd('done'), false);
@@ -1918,6 +1918,36 @@ check('what was missed in the last round does not leak into this one',
 vars ta_pqo = result('langpop/next', ta_pp([]));
 check_true('next is not practice', ta_pqo('phase') /= 'practice');
 check('and has no deadline', ta_psess()(16), false);
+
+;;; A reply round: the question is what somebody says, the options are
+;;; things to say back.
+check('the listing says how many can be answered',
+      {% ta_plist('scenarios')(6)('name'), ta_plist('scenarios')(6)('replies') %},
+      {'shop' 3});
+check('and which scenario has none', ta_plist('scenarios')(2)('replies'), 0);
+check('a reply round where nothing is answered is refused',
+      errcode('langpop/phrases.start',
+              ta_pp(['scenario' 'street' 'direction' 'reply'])), -32005);
+vars ta_prr = result('langpop/phrases.start',
+                  ta_pp(['scenario' 'shop' 'direction' 'reply' 'limit_ms' 5000]))('round');
+check('a reply round, of the three the shop has',
+      {% ta_prr('direction'), ta_prr('size') %}, {'reply' 3});
+vars ta_pqr = result('langpop/phrases.next', ta_pp([]));
+check_true('the prompt is what was said, in English',
+           member(ta_pqr('prompt'),
+                  ['Cash or card?' 'Do you need a bag?' 'Can I help you find anything?']));
+check_true('and the task says to answer it', issubstring('REPLY', ta_pqr('task')));
+check('timed like any other', ta_pqr('limit_ms'), 5000);
+vars ta_par = result('langpop/answer', ta_pp(['item' ^(ta_pqr('item')) 'action' 'timeout']));
+check('a timeout is late', ta_par('late'), true);
+result('langpop/phrases.next', ta_pp([])).erase;
+result('langpop/answer', ta_pp(['item' ^(ta_psess()(3) sys_>< '') 'answer' ^(ta_pkey())])).erase;
+result('langpop/phrases.next', ta_pp([])).erase;
+vars ta_pzr = result('langpop/answer',
+                  ta_pp(['item' ^(ta_psess()(3) sys_>< '') 'answer' ^(ta_pkey())]))('round');
+check('the round ends', {% ta_pzr('done'), ta_pzr('right'), ta_pzr('late') %}, {^true 2 1});
+check('and what was missed comes back with what it answers',
+      ta_pzr('missed')(1)('cue'), ta_pqr('prompt'));
 
 jsonrpc_close(client); jsonrpc_close(server);
 sysobey('rm -rf ' <> tmpdir);

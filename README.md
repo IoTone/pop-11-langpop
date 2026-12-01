@@ -374,7 +374,7 @@ figures were measured against, and names anything the goal set aside.
 #### Phrases for a trip
 
 A `travel` student is also taught the sentences a trip is made of, and
-nobody else is: 38 in Japanese and 38 in English, in six situations
+nobody else is: 38 in Japanese and 72 in English, in six situations
 (getting by, finding things, trains, the hotel, eating and paying, and
 when it goes wrong). Some are what the traveller says and some are what
 is said to them, because half of asking for a platform is understanding
@@ -426,6 +426,8 @@ whatever the goal:
 > :attack train         the same, 8 seconds each
 > :attack 5 hotel       5 seconds each
 > :attack 4 say         every scenario, 4 seconds, say-it direction
+> :phrases shop reply   what the clerk says, and you pick your answer
+> :attack 5 food reply  the same with 5 seconds to answer
 ```
 
 The scenarios are the `situation` each phrase is already filed under in
@@ -440,6 +442,33 @@ skills: a Japanese speaker will often know "Where is the bathroom?" when
 it is in front of them and not find it when somebody is waiting for it.
 The English track defaults to *say*, the Japanese track to *understand*;
 add `say` or `understand` to choose.
+
+**Replying** is a third way to ask, and the nearest to the street. *Say*
+still hands the student the meaning of what they are about to say. Nobody
+does that in a shop: there, somebody says "Cash or card?" and waits.
+`reply` shows what is said to you, in the language being learned and with
+no translation, and the four options are things to say back:
+
+```
+  REPLY.  Someone says this to you.  What do you say back?  Type the number.
+  Cash or card?
+    1) Card, please.
+    2) Yes, the name is Tanaka.
+    3) I speak a little English.
+    4) Just water, please.
+```
+
+The exchanges are `reply(Cue, Reply)` facts at the foot of
+`graph/en/travel.pl`, between two phrases that are each also understood
+and said like any other. A cue may have several replies and a reply
+several cues. The wrong options are replies to *other* cues, so every
+reply in the file that would do for a cue has to be declared for it, or it
+could turn up as a wrong option that is right; a test asks every reply
+question and fails if one offers two declared answers, which catches a
+missing pool exclusion and cannot catch an exchange nobody declared. Only
+the English list has exchanges so far (19 replies to 19 cues); `street`
+has none, and `:phrases` shows which scenarios do. The clock, the scoring
+and the summary are those of any other round.
 
 **The time attack** is the other half of that problem. The words are known
 and are not *ready*. Everything else in the tutor lets a student think for
@@ -2467,8 +2496,8 @@ shim. `--port N` for TCP, nothing for stdio.
 | `langpop/plan` | what is ready now, and why that order |
 | `langpop/next` | the question — **and not its answer**. With `practice: true`, one of the items `:status` names as slow or missed instead; the reply carries `phase: "practice"` and the `limit_ms` it is held to, and its answer is recorded but moves nothing |
 | `langpop/answer` | the judging, which stays on this side. In a timed phrase round `action: "timeout"` gives the question up as late |
-| `langpop/phrases` | the scenarios this language has phrases for and how many each holds, the round size, the default direction, and the default, least and most `limit_ms` |
-| `langpop/phrases.start` | begin a phrase round: `scenario` (none: all of them), `direction` (`say` or `understand`), `limit_ms` (none: no clock). The server picks the phrases and keeps the score |
+| `langpop/phrases` | the scenarios this language has phrases for, how many each holds and how many of those a `reply` round can ask, the round size, the default direction, and the default, least and most `limit_ms` |
+| `langpop/phrases.start` | begin a phrase round: `scenario` (none: all of them), `direction` (`say`, `understand` or `reply`), `limit_ms` (none: no clock). The server picks the phrases and keeps the score |
 | `langpop/phrases.next` | the next question of the round, with its `limit_ms` and `acknowledge: true` when it has a clock; `item: null` and the summary in `round` when the round is over |
 | `langpop/shown` | "the question is on the screen now": the server credits the delay it measured since it sent the question, up to 1.5 s, once per question |
 | `langpop/explain` | the derivation: prerequisites, provenance, belief |
@@ -2861,8 +2890,8 @@ arrows into nothing.
 | `:status` | this level's exit criteria, measured, and which aids are off |
 | `:progress` | the last four weeks as sparklines: days studied, minutes, questions, accuracy, speed, and the trend |
 | `:drill` | practise the items `:status` names as slow or missed; unscored, and each answer is timed against its limit. `:drill 10` asks ten |
-| `:phrases [scenario] [say\|understand]` | practise the trip phrases of one scenario, ten at a time, with no course to follow and no clock. With no argument: the scenarios. Unscored |
-| `:attack [secs] [scenario] [say\|understand]` | the same against a clock: `secs` seconds a phrase (default 8, 2 to 60), and no answer in time is wrong. Unscored |
+| `:phrases [scenario] [say\|understand\|reply]` | practise the trip phrases of one scenario, ten at a time, with no course to follow and no clock. `reply` shows what someone says to you and asks for your answer. With no argument: the scenarios. Unscored |
+| `:attack [secs] [scenario] [say\|understand\|reply]` | the same against a clock: `secs` seconds a phrase (default 8, 2 to 60), and no answer in time is wrong. Unscored |
 | `:place` | find out where they are, rather than ask |
 | `later` | *at a question:* put it off until later this session |
 | `:oops` | that answer was an accident — take it back and ask again later |

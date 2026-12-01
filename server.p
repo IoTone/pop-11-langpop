@@ -1044,7 +1044,8 @@ define lp_round_json(r) -> o;
           l = syssort(r(10), nonop <), i, lo, hi;
     lp_phrase_defaults() -> (, , lo, hi);
     jsonrpc_obj([% 'scenario', if r(1) then lp_jkey(r(1)) else json_null endif,
-                   'direction', if r(2) then 'say' else 'understand' endif,
+                   'direction', if r(2) == "reply" then 'reply'
+                                elseif r(2) then 'say' else 'understand' endif,
                    'limit_ms', r(3) or json_null,
                    'size', r(5),
                    'asked', asked,
@@ -1057,6 +1058,11 @@ define lp_round_json(r) -> o;
                                     else l((length(l) + 1) div 2) endif,
                        'missed', lp_vec([% for i in r(11) do
                            jsonrpc_obj([% 'item', lp_jkey(i),
+                                          ;;; What it was the answer to,
+                                          ;;; in a reply round.
+                                          'cue', if r(2) == "reply" and lp_cues(i) /== []
+                                                 then lp_jkey(lp_any_form(hd(lp_cues(i))))
+                                                 else json_null endif,
                                           'text', lp_jkey(lp_any_form(i)),
                                           'gloss', lp_jkey(lp_gloss_of(i,
                                               if lp_ilang(i) == "ja" then "en"
@@ -1077,9 +1083,14 @@ define lp_m_phrases(msg) -> res;
     jsonrpc_obj([% 'language', lp_jkey(lp_lang),
                    'scenarios', lp_vec([% for st in lp_phrase_situations() do
                        jsonrpc_obj([% 'name', lp_jkey(st),
-                                      'phrases', length(lp_phrase_items(st)) %])
+                                      'phrases', length(lp_phrase_items(st)),
+                                      ;;; How many of them a `reply`
+                                      ;;; round can ask: nought is a
+                                      ;;; scenario with no exchanges.
+                                      'replies', lp_phrase_replies(st) %])
                        endfor %]),
                    'phrases', length(lp_phrase_items(false)),
+                   'replies', lp_phrase_replies(false),
                    'round_size', size,
                    'default_direction', if lp_lang == "en" then 'say'
                                         else 'understand' endif,
@@ -1110,8 +1121,9 @@ define lp_m_phrases_start(msg) -> res;
         lp_lang == "en" -> say;
     elseif dir = 'say' then true -> say
     elseif dir = 'understand' then false -> say
+    elseif dir = 'reply' then "reply" -> say
     else
-        lp_err(LP_E_PARAMS, 'phrases.start: direction is say or understand') -> res;
+        lp_err(LP_E_PARAMS, 'phrases.start: direction is say, understand or reply') -> res;
         return;
     endif;
     if limit == json_null then false -> limit endif;
@@ -1127,7 +1139,9 @@ define lp_m_phrases_start(msg) -> res;
     dlocal lp_phrase_say = say;
     lp_phrase_pick(lp_phrase_items(sit), size) -> items;
     if items == [] then
-        lp_err(LP_E_UNBUILT, 'phrases.start: no phrases to practise here') -> res;
+        lp_err(LP_E_UNBUILT, if say == "reply"
+                             then 'phrases.start: no replies to practise here'
+                             else 'phrases.start: no phrases to practise here' endif) -> res;
         return;
     endif;
     {% sit, say, limit, items, length(items), 0, 0, 0, 0, [], [] %} -> s(15);

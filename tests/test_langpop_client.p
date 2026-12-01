@@ -31,6 +31,8 @@ check('seconds become milliseconds, and words are folded',
       {% ta_l, ta_s, ta_d %}, {5000 'train' 'say'});
 phrase_args('understand hotel', false) -> (ta_l, ta_s, ta_d);
 check('an untimed round has no clock', {% ta_l, ta_s, ta_d %}, {^false 'hotel' 'understand'});
+phrase_args('reply shop', false) -> (ta_l, ta_s, ta_d);
+check('reply is a direction', {% ta_l, ta_s, ta_d %}, {^false 'shop' 'reply'});
 phrase_args('', true) -> (ta_l, ta_s, ta_d);
 check('nothing asked for is nothing sent: the defaults are the server\'s',
       {% ta_l, ta_s, ta_d %}, {^false ^false ^false});
