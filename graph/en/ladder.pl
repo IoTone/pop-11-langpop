@@ -10,7 +10,7 @@
 % claim -- a band needs a total AND a minimum in each section -- and only
 % B2's floors have been verified here against the ETS mapping document.
 % The other floors are deliberately absent rather than guessed: a floor
-% invented by the engine would quietly fail a student who had passed.
+% invented by the engine would fail a student who had passed.
 
 ladder(en, 0, preschool).
 ladder(en, 1, a1).
@@ -76,7 +76,7 @@ exit(en, preschool, written_confusions,    0.85, 4000).
 
 % --- Counts, by channel ---------------------------------------------------
 % graph/ja/ladder.pl argues this at length and the argument is the same
-% here, with one difference worth noting: this ladder was already built
+% here, with one difference: this ladder was already built
 % with the counterweight, since coverage(reading, _) and
 % coverage(listening, _) below are not counts at all.  Only the one
 % vocabulary criterion needed splitting.

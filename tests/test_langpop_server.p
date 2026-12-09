@@ -728,9 +728,9 @@ check('an item-set criterion wants no number', ar('wanted'), json_null);
 check('and is reachable', ar('verdict'), 'ok');
 
 vars av = aurow('coverage(reading, 0.95)');
-;;; Measured once the frequency list is imported, and honestly
-;;; unmeasured before that.
-check_true('coverage is measured or honestly says it is not',
+;;; Measured once the frequency list is imported, and unmeasured before
+;;; that.
+check_true('coverage is measured or says it is not',
            av('verdict') = 'short' or av('verdict') = 'ok'
            or av('verdict') = 'unmeasured');
 
@@ -1350,8 +1350,8 @@ check('audio: cached_only reaches the same answer with no voice',
 
 ;;; audio.fetch is audio.say plus the bytes, so EVERY error audio.say can
 ;;; give is its error too, with the same code.  Checked here rather than
-;;; taken on trust, because a method that wrapped another and quietly
-;;; reclassified its errors would be the worst of both.
+;;; taken on trust, because a method that wrapped another and, without
+;;; saying so, reclassified its errors would be the worst of both.
 check('fetch: no item is the same params error',
       errcode('langpop/audio.fetch', jsonrpc_obj([])), -32602);
 check('fetch: an unknown item is the same item error',
@@ -1635,7 +1635,7 @@ check_true('and so does a bare true',
                       jsonrpc_obj([% 'audio', jsonrpc_obj([%
                           'play', true %]) %]) %]))('can_hear'));
 
-;;; TTS ALONE IS NOT YET HEARING, and that is a seam rather than an
+;;; TTS ALONE IS NOT YET HEARING, and that is a boundary rather than an
 ;;; oversight.  lp_hear_question refuses an item until a wav for it is
 ;;; cached HERE at the normal rate, so a browser that can say 日本語
 ;;; perfectly well is recorded as able to and still not asked -- until

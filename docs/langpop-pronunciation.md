@@ -71,7 +71,7 @@ mastery did not create it; it stopped it being quiet. The tutor now says
 `langpop/status` carries `"verifiable": false` on such a criterion, so a
 client cannot show the tool's limit as the student's ability.
 
-The evidence tiers handle the rest honestly. An assignment plus a
+The evidence tiers handle the rest. An assignment plus a
 self-reported result is tier 2, capped at `TIER2_CAP = 0.78`, below
 `MASTERY = 0.80`. So a learner **cannot** claim their way to a
 pronunciation score: the arithmetic refuses it, rather than a policy
@@ -136,7 +136,7 @@ trusting a score.
 
 - **Do not report a pronunciation score that cannot be verified.** The
   current *cannot be checked here* is the correct output and should stay
-  until something can genuinely check.
+  until something can check it.
 - **Do not send audio anywhere by default.** See the privacy note above.
   If a hosted model is ever used, it is an explicit, per-session choice,
   and the local path must remain.
@@ -176,7 +176,7 @@ Two things it is careful about. It is **not** another channel of the
 contrast that causes it: a contrast is a fact about perception, measured
 by playing a sound, and folding them together would let a reading answer
 stand as evidence of hearing. `sound_contrasts` still says `needs_audio`
-on a machine with no voice, honestly, and is excused by name. And the
+on a machine with no voice, and is excused by name. And the
 cause is recorded (the fourth argument, a contrast id) but is **not** a
 `requires` edge: telling `rice` from `lice` on paper is the easier half
 and is where a learner starts, so gating it behind hearing the contrast
@@ -184,7 +184,7 @@ would put the harder task first and, with no voice installed, behind a
 door that cannot open.
 
 `presents`/`presence` needed a thirteenth contrast, `s_ts`, which is the
-honest reading of it: a word-final /ts/ is not a sound Japanese is short
+correct reading of it: a word-final /ts/ is not a sound Japanese is short
 of -- ツ is ordinary -- but it is not a sound Japanese allows to *close*
 a word, so the plural, the possessive and the third person all go quiet
 together. `coffee`/`copy` is filed as `katakana_near` rather than
@@ -211,7 +211,7 @@ which it was. That question is `listen_pick`, which exists.
 
 Two of these are distinguishable by ear only in context (*presents* /
 *presence* differ in the final consonant and nothing else a Japanese
-phonology distinguishes), so the honest version of the item may be a
+phonology distinguishes), so the right form of the item may be a
 carrier sentence rather than a word -- which makes it a `pattern`, and
 patterns are taught by assignment today rather than asked.
 

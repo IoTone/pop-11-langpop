@@ -40,7 +40,7 @@ lp_load();
 lp_index();
 
 ;;; ------------------------------------------------ capture, not stdout
-;;; dump_dev is the one seam: everything the exporter writes goes through
+;;; dump_dev is the only outlet: everything the exporter writes goes through
 ;;; it a character at a time, so a collector here is the whole harness.
 ;;; Collected into a string that doubles when it fills, and not into a
 ;;; list.  The first version was conspair per character and consstring on

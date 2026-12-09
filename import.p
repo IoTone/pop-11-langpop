@@ -22,7 +22,7 @@
    2. AN IDENTITY IS NEVER GENERATED.  hi_a is the identity and 'あ' is
       one of its forms (graph/schema.pl), so an id minted from upstream
       would change when upstream renumbered, and every belief a student
-      had recorded against it would quietly detach.  Word ids are written
+      had recorded against it would detach.  Word ids are written
       by the curator in the pick file.  The one exception is kanji, whose
       id is k_<codepoint>: a codepoint is not upstream's opinion.
 
@@ -1725,7 +1725,7 @@ enddefine;
 ;;; English function-word tranche is where it shows: is/are/was/be is ONE verb and four tokens.  An item
 ;;; `e_be` carrying all four forms would have collected the count of
 ;;; `be` alone and silently dropped the 2.21% of the corpus the other
-;;; three carry -- a coverage figure quietly short by a third of what
+;;; three carry -- a coverage figure short by a third of what
 ;;; the tranche was worth.  See docs/langpop-function-words.md.
 ;;;
 ;;; So frequency reads every form and imp_frequency sums them, because
@@ -1953,7 +1953,7 @@ enddefine;
 ;;; mora of the dictionary form -- godan, ichidan and i-adjectives alike
 ;;; -- so the form minus that mora IS the token the corpus holds.
 ;;;
-;;; THE SECOND CONDITION IS LOAD-BEARING.  Without it はなす would yield
+;;; THE SECOND CONDITION IS ESSENTIAL.  Without it はなす would yield
 ;;; はな, which is 花 and 鼻 -- a real and different word -- so a
 ;;; kana-only form would start answering for its own truncations.  A stem
 ;;; is only recognisable as one when a kanji anchors it.
@@ -2025,7 +2025,7 @@ define imp_gap_wordish(word) -> yes;
     endif;
 enddefine;
 
-;;; A token that is half of a word, and so can never be curated.
+;;; A token that is half of a word, and so can never be picked.
 ;;;
 ;;; OpenSubtitles is tokenised, and the tokeniser splits contractions.
 ;;; So `don't` arrives as `don` + `'t`, and the English list's top fifty

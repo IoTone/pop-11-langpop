@@ -3,8 +3,8 @@
    Same session as Proposal A, same teacher, same questions -- but this
    program holds no graph, no beliefs and no judgment.  It asks the server
    what to show and sends back what the student typed.  Everything it can
-   do, an application in any language can do, which is the only honest
-   test of an API: the reference client has no private door.
+   do, an application in any language can do, which is what tests an
+   API: the reference client has no private door.
 
        ./langpop server --port 7801 &
        ./langpop client --port 7801 --user bob
@@ -120,7 +120,7 @@ enddefine;
 ;;; on the server at langpop/next, because latency sits in the exit
 ;;; criteria and a criterion whose stopwatch is held by the client is
 ;;; worth nothing -- test_langpop_server.p pins that down by sending a
-;;; dishonest figure and checking the reply says latency_source server.
+;;; made-up figure and checking the reply says latency_source server.
 ;;;
 ;;; What a client may own is the clock the student can SEE.  How long
 ;;; this sitting has run is not evidence about any item, nobody is graded
@@ -527,7 +527,7 @@ enddefine;
 ;;; The card is rendered and stored on the SERVER.  When the two are the
 ;;; same machine -- which is every run of this pair today -- the client can
 ;;; open the file it was handed.  When they are not, the path is still the
-;;; honest answer: the client says where it is rather than pretending it
+;;; right answer: the client says where it is rather than pretending it
 ;;; can show it, and a remote client that wants the bytes needs a method
 ;;; that sends them, which card.render deliberately is not.
 define show_card(item);
@@ -858,7 +858,7 @@ define client_main();
     ;;; handles `pick` and prints `prompt` for everything else.  A
     ;;; listening question's prompt is null by design -- there is nothing
     ;;; to read, that being the question -- and its sound arrives in
-    ;;; `audio` as a path this program never looks at.  So the honest
+    ;;; `audio` as a path this program never looks at.  So the correct
     ;;; declaration is an empty list of formats, and the server stops
     ;;; offering a question this client cannot ask.
     ;;;
@@ -882,7 +882,7 @@ define client_main();
                            ;;; would be shown nothing for and marked wrong
                            ;;; on.  tools/term-image.py exists and could
                            ;;; change this answer; until the TUI actually
-                           ;;; calls it, the honest claim is none.
+                           ;;; calls it, the correct claim is none.
                            'image', jsonrpc_obj([% 'show', {} %])
                        %]) %])) -> sess;
     returnunless(sess);

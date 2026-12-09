@@ -218,7 +218,7 @@ check_true('the output is sorted by id, not by upstream order',
            alphabefore(imp_e_id(hd(ks)), imp_e_id(hd(tl(ks)))) /== false);
 
 ;;; ---------------------------------------------------------- the emitter
-;;; Captured rather than written: imp_dev is the one seam, exactly as
+;;; Captured rather than written: imp_dev is the only outlet, exactly as
 ;;; dump_dev is for the exporter.
 vars imp_buf = [];
 
@@ -314,7 +314,7 @@ check_true('and an edge exists for each kanji of 誕生日 that IS an item',
 ;;; only N5's 103 kanji existed; 誕 is old JLPT level 2 and arrived with
 ;;; N3, so a check that named it asserted the opposite of the rule the
 ;;; moment the column filled.  Vacuously true on a graph that holds
-;;; every JLPT kanji, which is the honest state of it -- and a real
+;;; every JLPT kanji, which is the correct state of it -- and a real
 ;;; check again on any thinner checkout, including a fresh clone.
 lvars kgone = [], kc;
 for kc in [k_8a95 k_751f k_65e5] do
@@ -566,7 +566,7 @@ check('and every count is in the denominator', gtot, 215);
 ;;; were in the graph, which held until `of` and `the` were taught: then
 ;;; `held` went to 3, the queue to 3, and gmiss(4) was an indexed access
 ;;; off the end of a list.  A fixture whose arithmetic depends on which
-;;; real English words have been curated yet has a shelf life, and the
+;;; real English words have been picked yet has a shelf life, and the
 ;;; thing under test here is the SCAN -- held against missing against the
 ;;; denominator -- which has no opinion about English.  So the held side
 ;;; is two committed A1 words and the missing side is four tokens no
@@ -631,7 +631,7 @@ procedure();
     dlocal imp_lang = "en";
     ;;; `want` is a parameter, so the sum can be checked without
     ;;; doctoring the graph: two forms of one invented item.  INVENTED
-    ;;; is load-bearing and `e_be` was not -- the four forms of `be` are
+    ;;; is essential and `e_be` was not -- the four forms of `be` are
     ;;; real items now, which is what the comment above was waiting for.
     ;;; e_zq is the id nothing will ever teach.
     imp_frequency(FIX <> 'freq-sample.txt', [[e_zq 'zorp'] [e_zq 'quux']])
@@ -688,7 +688,7 @@ check_true('a word the graph has outright is not reported as a form '
            gw("water") /== false);
 
 ;;; The kanji price tag.  The suite loads no generated kanji, so every
-;;; character is "not in the graph" here -- which is itself the honest
+;;; character is "not in the graph" here -- which is itself the correct
 ;;; answer on a fresh checkout.
 procedure();
     dlocal imp_lang = "ja";

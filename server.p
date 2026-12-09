@@ -881,7 +881,7 @@ define lp_m_answer(msg) -> res;
 
     ;;; A count that is the katakana's and not the English word's is a
     ;;; near miss and not a wrong answer -- it is the katakana box,
-    ;;; answered honestly, and the reply names which count they gave.
+    ;;; answered correctly, and the reply names which count they gave.
     lvars kslip = false;
     if shape == "count" and not(correct) then
         lp_count_near(item, typed) -> kslip
@@ -1023,8 +1023,8 @@ enddefine;
 ;;; time the student had the question in front of them.
 ;;;
 ;;; A client that sat on the acknowledgement would be buying thinking
-;;; time, so the credit is CAPPED (SHOWN_CAP_MS): honest delays are
-;;; under it, and a dishonest one gains at most that.  It is given once
+;;; time, so the credit is CAPPED (SHOWN_CAP_MS): ordinary delays are
+;;; under it, and a padded one gains at most that.  It is given once
 ;;; per question, and a client that never sends it is timed from the
 ;;; send, as every other question is.
 lconstant SHOWN_CAP_MS = 1500;
@@ -1525,7 +1525,7 @@ define lp_m_report(msg) -> res;
     else
         ;;; Anything else is refused rather than filed as compliance.  A
         ;;; client that sends "18 out of 20" without the slash means a
-        ;;; RESULT, and quietly recording it as "I did it" would throw the
+        ;;; RESULT, and recording it as "I did it" would throw the
         ;;; number away and cap the item at 0.50 without saying so.
         lp_err(LP_E_PARAMS,
                'report: outcome is a score like 17/20, or one of '
@@ -1750,7 +1750,7 @@ enddefine;
 ;;; session, exactly like card.render; today's sheet is a picture of one
 ;;; student's session and needs one, because it is their answers on it.
 ;;; So the session is required conditionally, which is the only method
-;;; here that does that -- and it is the honest shape, since refusing a
+;;; here that does that -- and it is the right shape, since refusing a
 ;;; kana chart to someone who has not logged in would be a privilege
 ;;; check protecting a table anybody can buy on a poster.
 define lp_m_sheet_render(msg) -> res;

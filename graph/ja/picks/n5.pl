@@ -290,7 +290,7 @@ pick(w_dekiru,   ja, n5, word, jmdict_kanji('出来る')). %            0.28%
 % list nobody can teach from.
 %
 % AND NOT ATTESTED, which graph/en/a1.pl's words are.  The English list is
-% checked against a frequency corpus after it is curated -- the corpus
+% checked against a frequency corpus after it is chosen -- the corpus
 % chooses nothing, but it confirms that a spelling is current English.  The
 % same check was run here and cannot be trusted: hermitdave's 2018 Japanese
 % list is missing 私, 僕, 君, 俺 and 誰 in every spelling while holding 、,
@@ -1033,5 +1033,5 @@ pick_requires(w_sotsugyou, w_nyuugaku).
 % worse list -- and what this build cannot do is ask about them by typing.
 % That is the same shape of gap as the four sound contrasts with no pair in
 % graph/en/items.pl, and it is reported the same way rather than papered
-% over: the honest probe for one of these is a question about MEANING, and
+% over: the right probe for one of these is a question about MEANING, and
 % a meaning question needs a distractor the graph does not yet choose.

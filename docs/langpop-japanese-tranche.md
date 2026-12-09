@@ -24,7 +24,7 @@ Source: `import.p --source frequency --lang ja --gap` against
 > spelling, kanji and kana alike**, while holding 、, 。, あなた, お前 and
 > 彼女. It was found by trying to use the file to attest the second N5
 > tranche, which reported 僕 and 誰 as absent from Japanese. The file is
-> the genuine upstream one, so this is not a download that went wrong.
+> the one upstream publishes, so this is not a download that went wrong.
 >
 > Everything on this page that is a *share of the corpus* is therefore
 > unsound, including the 14.6% headline: the denominator is missing its
@@ -115,7 +115,7 @@ starter_kanji(w_iku, '行く').
 
 The objection is real: if `w_iku` gains a kanji form, the tutor can ask a
 pre-school student to read 行く — before any kanji has been taught. The
-honest prerequisite would be `requires(w_iku, k_884c)`, and
+correct prerequisite would be `requires(w_iku, k_884c)`, and
 `violation(requires_from_above)` forbids it, correctly, because `k_884c`
 is n5 and `w_iku` is pre-school. Minting an n5 `w_iku2` is worse and
 `import.p` already refuses it by name: a second identity for one word

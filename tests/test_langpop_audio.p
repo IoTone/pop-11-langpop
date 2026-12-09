@@ -1126,7 +1126,7 @@ lp_queue_reset();
 check('one question in four is by ear', lp_hear_every_any(), 4);
 
 ;;; ------------------------------------------------------- the microphone
-;;; Stage A: the seam, with no model behind it.  The recorder and the
+;;; Stage A: the interface, with no model behind it.  The recorder and the
 ;;; scorer are commands named in the config, on exactly the terms the
 ;;; voice is on -- so the first thing to check is that their absence is
 ;;; an answer and not a crash.
@@ -1263,7 +1263,7 @@ check_true('no scratch json is left behind',
 
 ;;; -------------------------------------------------------- the meter
 ;;; A verdict you cannot attribute to the recording is useless, so the
-;;; level and the room are inspectable.  Tested THROUGH the seam -- the
+;;; level and the room are inspectable.  Tested THROUGH the interface -- the
 ;;; meter is a configured command, so pointing it at a file is how its
 ;;; output gets read back here.
 lvars mout = tmpdir <> 'meter.txt';

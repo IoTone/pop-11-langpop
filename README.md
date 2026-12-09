@@ -206,9 +206,8 @@ character came up now.
 
 **When the kana are solid** the first words arrive by themselves — a word
 requires the kana that spell it, so the graph opens them rather than a
-syllabus deciding a date. `:status` is the honest answer to "how am I doing":
-it prints this level's exit criteria measured over the last 28 days, not a
-streak.
+syllabus deciding a date. `:status` answers "how am I doing": it prints
+this level's exit criteria measured over the last 28 days, not a streak.
 
 **To go past the committed fifty words** import the Japanese content. It
 needs two files from the EDRDG — `JMdict_e` and `kanjidic2.xml` — and eight
@@ -364,7 +363,7 @@ where the test asks for two. `travel` also names where it ends: `:goal`
 says a trip needs nothing past N5 in Japanese, or A2 in English. That is
 advice; nobody is stopped from going on.
 
-Two honest limits. Reading is still how a new word is first met, so a
+Two limits. Reading is still how a new word is first met, so a
 `conversation` student reads the kana and the words like anybody else;
 what changes is that reading does not hold the level shut and the ear
 gets twice the practice. And there is no speaking or writing criterion on
@@ -523,7 +522,7 @@ profile's language stands, and a student the tutor has never met starts in
 Japanese. `--l1` is the companion flag and names the language the student
 already reads, which is a different question: `--lang` is what they are
 learning and therefore the one thing they cannot be assumed to follow. The
-flag is honoured out loud rather than quietly:
+flag is honoured, and the tutor says so:
 
 ```
 Welcome back. Let us continue where we stopped.
@@ -576,8 +575,7 @@ This is the decision that lets one engine teach a syllabary, a sound
 contrast and a sentence pattern, and it is the decision that keeps a
 student's record intact when a spelling is corrected or a second script
 is added. An id minted from a reference source would change when that
-source renumbered, and every belief recorded against it would quietly
-detach.
+source renumbered, and every belief recorded against it would detach.
 
 `graph/schema.pl` states every relation a graph file may contain. Nothing
 outside that list is allowed in.
@@ -1049,11 +1047,11 @@ content from a reference source](#adding-content-from-a-reference-source).
 Nineteen of those words are written only in kana — はい, こんにちは,
 とても — and have no reading question, because a reading question holds
 one form up and asks for another and they have one form. They are counted
-in the audit's `have` and not in its `askable`, which is the honest place
+in the audit's `have` and not in its `askable`, which is the right place
 for them: a student needs them, and by N5 prompting とても for `totemo`
 would test hiragana rather than vocabulary. A katakana loanword is the
 opposite case and *is* asked, prompted as the katakana and answered in
-romaji, because reading コーヒー as koohii is a genuine exercise that
+romaji, because reading コーヒー as koohii is an exercise that
 learners get wrong.
 
 **N4** holds the next 181 characters and the next 749 words — 284 and 1,572
@@ -1193,8 +1191,8 @@ A written confusion is deliberately **not another channel of the contrast
 that causes it**. The fourth argument of `mix/4` records the cause and is
 not a `requires` edge to it. A contrast is measured by playing a sound,
 and a reading answer is no evidence of hearing. Keeping them separate is
-what lets the English pre-school rung be finished honestly on a machine
-with no voice.
+what lets the English pre-school rung be finished on a machine with no
+voice.
 
 **12 loanword traps** — English words a Japanese speaker already
 half-knows in katakana, where the katakana meaning is wrong:
@@ -1230,10 +1228,10 @@ rather than a guess about English.
 
 The material picks itself: an item with both an English pronunciation and a
 katakana one, where the katakana takes more beats. The twelve loanword
-traps are exactly that set, which follows from what they were curated for.
+traps are exactly that set, which follows from what they were chosen for.
 
-A learner who answers four has not guessed. They have read the katakana,
-honestly, which is the whole of the katakana problem. So it is recorded as
+A learner who answers four has not guessed. They have read the katakana
+as written, which is the whole of the katakana problem. So it is recorded as
 a near miss rather than as wrong, and the tutor says which count they gave:
 
 ```
@@ -1491,7 +1489,7 @@ coverage(reading, 0.95): 14% of running text, over 519 words
 cover 59% of running text. Our 519 A1 words cover 14%. The difference is
 that the A1 list is nouns, verbs and adjectives — *people, family, water,
 mother* — and coverage lives in function words: `the`, `to`, `a`, `of`,
-`and`. That is not a defect in the list, which was curated to be teachable
+`and`. That is not a defect in the list, which was picked to be teachable
 on day one. It is a fact about what coverage measures. Going from 100 words
 to 519 moved coverage from 5.60% to 13.57%: eight points for four hundred
 content words, against thirteen pronouns worth fifteen points on their own.
@@ -1544,7 +1542,7 @@ arrives without its ending — 話す appears as 話, 分かる as 分か — wh
 graph holds the dictionary form. Without stemming, the report lists the
 stem of every verb already taught as a gap. Measured on the Japanese list:
 3.90% of the corpus credited, 5.16% held by a stem and wrongly called
-missing, 9.06% genuinely absent.
+missing, 9.06% absent.
 
 **For Japanese, read the annotations and ignore the shares.** The
 annotation — *needs 2 kanji not in the graph* — is computed from the graph
@@ -1817,7 +1815,7 @@ because it is the same 138 facts the tutor reads.
 The grid is derived too. A cell's **column** is the last vowel letter of
 its romaji — `ka`→a, `shi`→i, `tsu`→u, `fu`→u — and its **row** is the row
 named in the fact. A hand-placed grid would be a second copy of the table,
-free to disagree with the first, and it would have quietly filled in the ぢ
+free to disagree with the first, and it would have filled in the ぢ
 and づ cells that are supposed to be empty.
 
 The youon sheet derives its 33 combinations the same way: every kana whose
@@ -2278,7 +2276,7 @@ There is no typing version of that question. A student who cannot hear /r/
 from /l/ cannot type the difference either, and asking them to spell it
 would be testing spelling.
 
-Four conditions, all of them load-bearing:
+Four conditions, all of them necessary:
 
 - **A voice must be installed.** Otherwise the criterion goes on saying
   `needs_audio` rather than reporting a listening vocabulary of zero, which
@@ -2335,7 +2333,7 @@ A reading question is never read aloud before it is answered.
 ```
 Aoi> :audio off
   Sound off.  No listening questions until :audio on --
-  whatever needs your ear waits for it.
+  anything asked by ear waits until then.
 ```
 
 `:audio off` is for a library, a train or a sleeping house. While it is off,
@@ -2555,7 +2553,7 @@ trip plus the drawing, and the answer's trip back is the one the
 acknowledgement already made, so what is left is the time the student had
 the question in front of them. A client that sat on the acknowledgement
 would be buying thinking time, which is why the credit is capped and given
-once: an honest delay is under the cap, and a dishonest one gains at most
+once: an ordinary delay is under the cap, and a padded one gains at most
 a second and a half. A client that never acknowledges is timed from the
 send. The answer's reply carries `late`, `delay_credit_ms`, the
 `latency_ms` that was recorded and the round so far.
@@ -2610,7 +2608,7 @@ nothing, and neither does typing at it.
 
 **The tier is decided from the evidence, not chosen.** A client reports `ok`
 or `17/20`; the server decides that the first is tier 3 and the second tier
-2. Anything else is refused rather than quietly filed as compliance, because
+2. Anything else is refused rather than filed as compliance, because
 `"18 out of 20"` written without a slash means a result, and recording it as
 "I did it" would throw the number away and cap the item at 0.50 without
 saying so.
@@ -2746,7 +2744,7 @@ An absent claim is still not an empty one, and that holds per block: a
 gets the old behaviour, while `{"image": {"show": []}}` is a client saying
 *I am here and I have no screen for this*. The TUI says exactly that —
 `tools/term-image.py` exists and could change the answer, but until the
-client actually calls it the honest claim is none.
+client actually calls it the correct claim is none.
 
 **`l1` rides on `session.open` too** — the protocol's spelling of `--l1`,
 naming the language the student reads glosses in, beside the `language` at
@@ -2779,7 +2777,7 @@ right position. That collides with *the answer never leaves*, so it is a
 permanent limit and not a missing feature. **Client TTS for exposure
 (`:say`), server-delivered sound for measurement.**
 
-**The seam that remains.** A `tts` claim is therefore carried and *not
+**The boundary that remains.** A `tts` claim is therefore carried and *not
 trusted*: it is right for playing a word the student is already looking at,
 and can never serve a listening question.
 
@@ -2789,7 +2787,7 @@ Errors are typed, so a client can tell a mistake it made from a bug in here:
 style does not exist yet, `-32006` too large to hand over this way.
 
 `client.p` holds no graph, no beliefs and no judgement — 566 lines of asking,
-printing and one clock. That is the only honest test of an API: the reference client
+printing and one clock. That is what tests an API: the reference client
 has no private door.
 
 ### The teacher is allowed to misremember
@@ -3191,7 +3189,7 @@ thousands of words rather than a rule.
 `./langpop client` are the same engine, and `:time` is now in both. The
 in-process tutor also has `:place`, `:oops`, `:aids`, `:sheet`, `:chart`,
 `:zine`, `:say`, `:rate`, `:mic`, `:speak` and `:level`, none of which the
-client offers — and that direction is the honest test of the API rather than
+client offers — and that direction is the test of the API rather than
 an oversight: each is a protocol method the reference client has not been
 given a reason to call yet.
 

@@ -25,7 +25,7 @@
    The design's rule survives intact: if the output contains text the
    student is asked to read, it came from the font.
 
-   What SVG genuinely cannot do is the other two styles -- stroke order
+   What SVG cannot do is the other two styles -- stroke order
    wants line drawing frame by frame, and both of those want the gfx path.
    They answer with a typed error rather than nothing, so a client learns
    the method exists and the style does not yet.
@@ -177,7 +177,7 @@ define lp_card_term(i) -> (term, reading);
         ;;;
         ;;; The order was the other way round, and it was right until the
         ;;; traps were enriched from CMUdict -- at which point every trap
-        ;;; card quietly swapped マンション for /mˈænʃən/ and stopped
+        ;;; card swapped マンション for /mˈænʃən/ and stopped
         ;;; showing the thing the item exists to contrast.  A katakana
         ;;; form on an English item means the word is a loanword trap;
         ;;; the IPA is a pronunciation guide, and the trap is the point.

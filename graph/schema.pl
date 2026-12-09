@@ -54,8 +54,8 @@
 
 % Poplog Prolog has no forall/2 -- it is in no library and no help file --
 % so state the idiom once, here.  Under unknown(_, error) above, a rule
-% that reached for forall/2 would now raise rather than quietly never
-% succeed, which is how this was found the slow way.
+% that reached for forall/2 would now raise rather than fail without a
+% word, which is how this was found the slow way.
 all_hold(Cond, Action) :- \+ (Cond, \+ Action).
 
 % Confusability is symmetric; the data states each pair once.
@@ -67,7 +67,7 @@ confused_with(A, B, Why) :- confusable(B, A, Why).
 % this directory (import.p), and a generated file stamps
 % itself with one of these.  The point of the stamp is a distinction the
 % rest of the graph cannot make: a level with no items because nobody has
-% curated it yet and a level with no items because its content was never
+% filled it yet and a level with no items because its content was never
 % BUILT look identical to ready/4, and they are not remotely the same
 % thing to say to a student.
 %
@@ -93,7 +93,7 @@ reply(none, none).
 content_built(Lang, Level) :- generated(_, Lang, Level, N, _), N > 0.
 
 % A level that declares an exit criterion but holds no items.  Not a
-% violation: it is the honest state of a ladder whose upper rungs are
+% violation: it is the normal state of a ladder whose upper rungs are
 % still to be written, and check(graph) would then never be clean.  It is
 % reported on its own, by whoever asks.
 level_empty(Lang, Level) :-

@@ -141,7 +141,7 @@ requires(p_ni_ikimasu,   w_gakkou).
 % evidence that cut the tail.
 %
 % DELIBERATELY NOT form/3.  A form is what the tutor may show, and a
-% pre-school student has met no kanji; the honest prerequisite edge is
+% pre-school student has met no kanji; the correct prerequisite edge is
 % forbidden (requires_from_above), and a second word identity would
 % split a student's beliefs.  So the spelling is its own predicate, and
 % the engine asks it only when every character in it is mastered -- the

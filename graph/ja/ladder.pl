@@ -67,7 +67,7 @@ exit(ja, preschool, skill(dakuten),        0.90, 3000).
 % The hear channel is checked when a voice is installed (audio.conf):
 % the word is played and the student types what they heard.  With no
 % voice these report as unverifiable rather than as zero, which is the
-% honest answer: see langpop.p's VERIFIABLE.
+% correct answer: see langpop.p's VERIFIABLE.
 %
 % kanji takes no hear channel.  A character is not heard -- its READING
 % is, and that is the word's channel, not the character's.  A HIRAGANA

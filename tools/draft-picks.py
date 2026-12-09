@@ -128,7 +128,7 @@ for line in open(UP + '/ja_full.txt', encoding='utf-8'):
 # ---- JMdict's own abbreviations, recovered ---------------------------
 # ElementTree EXPANDS the DTD entities, so <pos>&v1;</pos> arrives as the
 # text "Ichidan verb" and every test written against 'v1' or 'exp' or
-# 'arch' quietly matched nothing.  The DTD is in the file's own header,
+# 'arch' matched nothing.  The DTD is in the file's own header,
 # so the expansion is reversible.
 ENT = {}
 with open(UP + '/JMdict_e', encoding='utf-8') as f:

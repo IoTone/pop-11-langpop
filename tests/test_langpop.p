@@ -38,7 +38,7 @@ check('contrasts are sounds', lp_kind("s_r_l"), "sound");
 ;;; a five-hundred-word one.  Three collided when it did: 店 for `shop`
 ;;; and `store`, 時間 for `time` and `hour`, 高い for `expensive` and
 ;;; `high`.  Not a graph violation, because two Japanese words may
-;;; honestly share an English gloss; a claim about this file, checked
+;;; share an English gloss; a claim about this file, checked
 ;;; here because graph/en/a1.pl makes it.
 lvars enja = newproperty([], 1024, false, "perm"), clash = [], ii, gg;
 for ii in lp_items do
@@ -604,7 +604,7 @@ check('off the ladder', t_rev("hi_i"), false);
 check_true('and back in the plan', member("hi_i", lp_plan()) and true);
 
 ;;; A skipped review is the same case -- 0.20 is a steeper fall than a
-;;; wrong answer, and honestly so: the student did not even reach for it.
+;;; wrong answer, as it should be: the student did not even reach for it.
 t_master("hi_u");
 t_due_now("hi_u");
 lp_record_phase("review", "hi_u", "read", 1, "skip", 100);
@@ -807,7 +807,7 @@ check('and it is weekly', advice(1), "weekly");
 check('once a week', advice(2), 1);
 check('for the five minutes they manage', advice(3), 5);
 
-;;; Nothing at all: the smallest honest ask, not a schedule invented out
+;;; Nothing at all: the smallest ask, not a schedule invented out
 ;;; of no evidence.
 [] -> lp_journal;
 lp_schedule_advice() -> advice;
@@ -1340,7 +1340,7 @@ lp_aids_reset();
 ;;; of its strokes, so the detailed ones are drawn as a picture the
 ;;; first time they are met.  WHICH ONES IS DECIDED FROM THE GRAPH:
 ;;; kanjidic2's stroke count is already imported, so nothing new is
-;;; curated to answer the question.
+;;; hand-picked to answer the question.
 lvars glyphuser = lp_user, glyphjournal = lp_journal;
 "glypher" -> lp_user; [] -> lp_journal;
 
@@ -1599,7 +1599,7 @@ check('and nothing is taken on trust', lp_place_credit(), 0);
 ;;; ------------------------------------------------- inferred evidence
 ;;; Reading 誕生日 says something about 日 without the student ever being
 ;;; asked about 日.  The DAG is what makes that free -- and the cap is
-;;; what keeps it honest, because the inference is sometimes false:
+;;; what keeps it in check, because the inference is sometimes false:
 ;;; 大人 is おとな and decomposes into neither 大 nor 人.
 
 ;;; Which edges carry an inference at all.  requires/2 does not
@@ -1757,7 +1757,7 @@ endif;
 
 ;;; WHAT THE RULE PROMISED, at N3 and at every rung built the same way.
 ;;; A reading question holds one form up and asks for another, so a word
-;;; needs two.  At N5 a word may honestly have one -- はい is written
+;;; needs two.  At N5 a word may properly have one -- はい is written
 ;;; はい -- but every N3 and N2 pick was chosen BY a rule that said its
 ;;; headword is kanji the student already has, so a word at those rungs
 ;;; with no kanji form is a pick that did not do what it claimed.  Four were: JMdict tags 味方, 無茶, 心地 and 日和 as
@@ -1883,7 +1883,7 @@ check('and records when it was last checked',
 ;;; kana/5 holds the kana that stand for a mora ON THEIR OWN.  It does
 ;;; not hold っ, ゃ, ゅ, ょ, the small vowels or ー -- and
 ;;; recognise(hiragana) is measured over kana/5, so a criterion named
-;;; "recognise hiragana" has been quietly measuring "recognise the
+;;; "recognise hiragana" has in fact been measuring "recognise the
 ;;; syllabary" since the file was written.
 ;;;
 ;;; They do not belong in the table: a gojuon grid has no cell for them,
@@ -2108,7 +2108,7 @@ check('and it is a syllable question, not a mora one',
 ;;; with nothing in it.
 ;;;
 ;;; The IPA comes from CMUdict, so these need the content build -- which
-;;; is the honest state of the criterion too: without the import,
+;;; is the correct state of the criterion too: without the import,
 ;;; final_consonants has no material and --audit says so.
 if lp_form_of("t_mansion", "ipa") then
     lvars enm = lp_probe_material("final_consonants");
@@ -2128,7 +2128,7 @@ if lp_form_of("t_mansion", "ipa") then
     ;;; THE WRONG ANSWER WORTH NAMING.  A Japanese speaker asked how
     ;;; many syllables `slim` has will answer four, because スマート has
     ;;; four beats -- and that is not a guess, it is the katakana box
-    ;;; answered honestly.  So it is a near miss, and the tutor says
+    ;;; answered correctly.  So it is a near miss, and the tutor says
     ;;; which count they gave: a verdict that only says `no` teaches
     ;;; nothing, because they already know they got it wrong and not why.
     lvars first = lp_mora_item("final_consonants"),
@@ -2393,8 +2393,8 @@ check_false('and refuses the channel nothing can check',
 ;;;
 ;;; Thirteen since s_ts was added for `presents` against `presence`; it
 ;;; was twelve, and the number is checked rather than the shape because
-;;; a contrast that quietly stopped being counted is the failure this
-;;; guards against.
+;;; a contrast that stopped being counted without anyone noticing is the
+;;; failure this guards against.
 lvars asc = arow("en", "preschool", 'sound_contrasts');
 check('sound contrasts need audio', asc(4), "needs_audio");
 check('all thirteen are in the graph', asc(5), 13);
@@ -2402,7 +2402,7 @@ check('all thirteen are in the graph', asc(5), 13);
 ;;; coverage/2 held three English rungs closed for as long as nothing
 ;;; measured it.  With the frequency import it is arithmetic: what the
 ;;; mastered words account for, over what the corpus accounts for.
-;;; Without it, `unmeasured` is still the honest answer.
+;;; Without it, `unmeasured` is still the correct answer.
 lvars acov = arow("en", "b1", 'coverage(reading, 0.95)');
 "en" -> lp_lang;
 if lp_freq_count() > 0 then
@@ -2717,7 +2717,7 @@ endrepeat;
 check('every one of them was a different item', length(aseen), an);
 
 ;;; Now there is nothing new to give, so the OLDEST open row comes back
-;;; as itself -- outstanding work is the honest answer to "what should I
+;;; as itself -- outstanding work is the answer to "what should I
 ;;; do away from the keyboard" -- and nothing is appended for it.
 lvars abefore = length(lp_assigns);
 lp_assign_pick() -> (apick, ar, aagain);
@@ -2892,7 +2892,7 @@ check('an empty string costs the whole of the other', lp_edit('', 'ab'), 2);
 
 ;;; A transposition is ONE typo.  Plain Levenshtein charges two, which put
 ;;; the commonest slip a returning student makes outside the tolerance for
-;;; any short name -- so this is load-bearing, not a nicety.
+;;; any short name -- so this is essential, not a nicety.
 check('a transposition is one edit, not two', lp_edit('bsmith', 'bsmiht'), 1);
 check('even at the start', lp_edit('ab', 'ba'), 1);
 check_true('and the tolerance for a six-letter name admits exactly one',
@@ -3144,7 +3144,7 @@ check('a student nobody is worried about is not interrupted',
 check_true('and the nudge is still unfired', lp_sit_said == false);
 
 ;;; A period with nothing in it: lp_schedule_advice asks for ten minutes
-;;; a day, which is the smallest honest thing it offers.
+;;; a day, which is the smallest thing it offers.
 lp_now_ms() - (10 * lp_day_ms) -> lp_period_start;
 check('ten minutes a day is what it asks of an empty period',
       lp_sit_goal(), 10);
@@ -3429,7 +3429,7 @@ check_true('nor is one followed by another flag',
            not(lp_args_ok(['--lang' '--user' 'x'])));
 check_true('--l1 is held to the same rule',
            not(lp_args_ok(['--lang' 'en' '--l1'])));
-;;; --voicetest's item is genuinely optional, and it looks before it
+;;; --voicetest's item is optional, and it looks before it
 ;;; takes -- so it must NOT be held to the rule.
 check_true('--voicetest alone is allowed', lp_args_ok(['--voicetest']));
 check_true('and with an item too',

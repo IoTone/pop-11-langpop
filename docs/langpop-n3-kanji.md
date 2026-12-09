@@ -65,9 +65,9 @@ Snow, cloud, lake, hot water, sake, ship, tooth, nose, blood against
 political party, trade, police, prosecution, criticism, rights. The
 frequency ranking is a *newspaper* ranking, and a newspaper is not a day in
 somebody's life. Its top of old level 2 reads 政議連対部党内相定選 — politics,
-parliamentary debate, party, minister, election — and those are genuinely
-the characters a Japanese newspaper uses most. They are not what a learner
-at the bridge level meets most.
+parliamentary debate, party, minister, election — and those are the
+characters a Japanese newspaper uses most. They are not what a learner at
+the bridge level meets most.
 
 So: **grade, then frequency**, which is what `--order grade_freq` means. The
 school grade is a published curriculum ordering written by people deciding

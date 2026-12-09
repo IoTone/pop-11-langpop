@@ -56,7 +56,7 @@
    `model` is declared rather than detected, because an external command
    cannot be asked what weights it loaded.  It is part of the cache key,
    so a line edited in the config is a cache invalidated -- which is the
-   honest behaviour: we cache what the config SAID, and when the claim
+   right behaviour: we cache what the config SAID, and when the claim
    changes the audio is made again.
 
    NOTHING IS SYNTHESISED INSIDE A QUESTION.  lp_audio_path/1 answers
@@ -232,7 +232,7 @@ enddefine;
 ;;; A pattern's form carries a BLANK -- これは___です -- and a voice
 ;;; reading it aloud would say the underscores or swallow them silently.
 ;;; Either way the student hears a sentence that is not the item, so the
-;;; honest answer is that there is nothing here to say yet.
+;;; answer is that there is nothing here to say yet.
 define lp_audio_text(item) -> (text, why);
     lvars item, text = false, why = false, sc, order;
     unless lp_kind(item) then 'no_such_item' -> why; return endunless;
@@ -295,9 +295,9 @@ enddefine;
 ;;; -------------------------------------------- sound down the same line
 ;;; A PATH IS NO USE TO A CLIENT THAT DOES NOT SHARE THE DISK, and the
 ;;; argument in lp_m_audio_say's header -- that a wav down a JSON-RPC
-;;; line makes every caller pay for it in base64 -- quietly assumed the
-;;; caller did.  Over a socket to a phone, bytes are not the expensive
-;;; option; they are the only one.
+;;; line makes every caller pay for it in base64 -- took it for granted
+;;; that the caller did.  Over a socket to a phone, bytes are not the
+;;; expensive option; they are the only one.
 ;;;
 ;;; This is the whole portable path for the `hear` channel, and it has to
 ;;; be, because a client cannot be given the TEXT instead: a listening
@@ -354,7 +354,7 @@ enddefine;
 
 ;;; The cache key IS the filename, so there is no index to keep in step
 ;;; with the directory: a changed form writes a new name and the old file
-;;; stops being reachable rather than being quietly served.
+;;; stops being reachable rather than being served stale.
 ;;; `rate` is false for "whatever the student is listening at", a name
 ;;; for an explicit one.  It lands in the filename beside the voice, and
 ;;; its VALUE goes through the hash with the model: a config that
@@ -562,7 +562,7 @@ define lp_audio_make(item, rate) -> (path, made, why);
 enddefine;
 
 ;;; ------------------------------------------------- the microphone side
-;;; Stage A of docs/langpop-audio.md: the seam, before any
+;;; Stage A of docs/langpop-audio.md: the interface, before any
 ;;; model.  Two more commands in audio.conf, on exactly the terms the
 ;;; voice is on -- named by the config, absent without consequence:
 ;;;

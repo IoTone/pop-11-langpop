@@ -5,7 +5,7 @@
 % these sites reaches anything we build.  That is the whole reason the
 % assignment model is shaped this way.
 %
-% Curated by whoever teaches, per the project's decisions -- not crawled.
+% Picked by whoever teaches, per the project's decisions -- not crawled.
 % The Checked date is a promise someone made and has to keep: a catalogue
 % of dead links is worse than no catalogue.
 %

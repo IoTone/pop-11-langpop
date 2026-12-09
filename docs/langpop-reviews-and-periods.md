@@ -58,7 +58,7 @@ A review that goes wrong needs no new arithmetic: the ordinary update
 multiplies the belief by 0.30, which takes 0.83 to 0.25 — under
 `MASTERY`, so the item walks back into the plan by itself and the ladder
 forgets where it had got to. A skipped review falls further (0.20),
-honestly so.
+as it should.
 
 **A journal entry carries a phase.** Seven fields now, the seventh being
 `learn` or `review`; a six-field entry from an older profile reads as
@@ -100,7 +100,7 @@ ends) and the suggestion is built from the student's own record:
   manage, as long as they already sit.
 - less than that: *daily*, the shorter and likelier habit, capped at 15
   minutes.
-- nothing at all this period: ten minutes a day — the smallest honest
+- nothing at all this period: ten minutes a day — the smallest
   ask, not a schedule invented out of no evidence.
 
 A learner who has managed three sittings in three weeks will not start
@@ -166,11 +166,11 @@ one of three things:
   content nobody has written yet.
 
 Excused criteria are *named* every time the level is reported, in both
-doors. Excusing something quietly would be the comfortable averaging the
-tier system exists to prevent. And a rung with nothing but excuses does
-not pass: `passed` needs something actually met, or advancing would walk
-a student up the whole ladder on the strength of criteria nobody has
-written.
+doors. Excusing something without saying so would be the comfortable
+averaging the tier system exists to prevent. And a rung with nothing but
+excuses does not pass: `passed` needs something actually met, or
+advancing would walk a student up the whole ladder on the strength of
+criteria nobody has written.
 
 **Settled items count towards the floor, and towards the percentage.**
 An item is burned by answering it right four times running over four
@@ -212,7 +212,7 @@ thing from the other end.
 English pre-school correctly does **not** pass. Its three criteria have
 items (12, 12, 1) but every one is hear-gated and unaskable until
 minimal-pair listening questions exist, so there are no reviews and
-nothing settled. A student genuinely has not demonstrated the sound
+nothing settled. A student has not demonstrated the sound
 contrasts, and the criteria are not excused — the items are there, the
 questions are not. See `langpop-pronunciation.md`.
 
@@ -262,7 +262,7 @@ student who is up to date.
 | 1 | `REVIEW_GAPS` | `[1 3 7 28]` days | four rungs to burn is a pacing decision, not a measurement; a real SRS would fit the curve to the student |
 | 2 | `PERIOD_DAYS` | 28 | whole weeks beat a calendar month, but 28 against 21 or 35 is taste |
 | 3 | ~~the floor~~ | enforced by `lp_criterion_met` as `answers + settled >= need` | settled |
-| 4 | burning | permanent | an item burned a year ago is not evidence about today; a second, much longer rung (a year) may be the honest answer |
+| 4 | burning | permanent | an item burned a year ago is not evidence about today; a second, much longer rung (a year) may be the answer |
 | 5 | placement | reads everything, unwindowed | right for a fresh student; for a returning one, a window would place them on who they are now |
 | 6 | goals | the rung's criteria *are* the goals | deliberately no second scoring system; if a period wants a target it should be drawn from the gap to the criteria, not invented |
 | 7 | advancement | automatic, and immediate | WaniKani levels you up; a tutor that waited to be asked would be hiding the thing the student is working for. But it means a rung can be passed mid-session, which nobody has watched a real student react to yet |

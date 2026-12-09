@@ -274,7 +274,7 @@ requires(Id, V) :-
 % --- Confusable pairs, as their own relation ------------------------------
 % A beginner's errors are not random: they are these pairs.  Stated once
 % each; confused_with/3 in schema.pl reads them both ways.  The tutor uses
-% them to pick distractors, which is the only honest way to test reading.
+% them to pick distractors, so that a reading question tests reading.
 
 confusable(hi_a,   hi_o,   shape(loop_and_cross)).
 confusable(hi_ne,  hi_re,  shape(left_stroke_plus_tail)).
@@ -376,14 +376,14 @@ pair(l_moraic_n, 'きねん',   'きんえん').    % anniversary / no smoking
 % kana/5 holds the 138 kana that stand for a mora ON THEIR OWN.  It does
 % not hold っ, ゃ, ゅ, ょ, the small vowels or ー, and recognise(hiragana)
 % is measured over kana/5 -- so a criterion named "recognise hiragana"
-% has been quietly measuring "recognise the syllabary" since the file was
+% has in fact been measuring "recognise the syllabary" since the file was
 % written.  They are not an oversight and they do not belong in the
 % table: a gojuon grid has no cell for them, they have no reading of
 % their own, and `type the romaji` cannot ask about ゃ because ゃ and や
 % are both `ya`.
 %
 % What was missing is the DECLARATION.  Each one is covered by a skill
-% that is about what it does -- which is the honest division, and now a
+% that is about what it does -- which is the right division, and now a
 % checkable one: check(graph) walks every written form and reports any
 % character that is neither a kana nor declared here, so a word added
 % later with a ゐ in it does not pass silently.

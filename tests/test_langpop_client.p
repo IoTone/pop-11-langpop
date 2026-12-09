@@ -70,8 +70,8 @@ check_true('an open one is measured from its start',
 check('and reads as the minutes it is', substring(1, 2, lp_clock(lp_elapsed_ms())), '4:');
 
 ;;; --------------------------------------------------- what it says out loud
-;;; printf goes through cucharout, so that is the seam -- the same one
-;;; test_langpop_import.p borrows for the emitter.
+;;; printf goes through cucharout, so that is where to capture it -- the
+;;; same hook test_langpop_import.p borrows for the emitter.
 vars cli_buf = [];
 
 define cli_say(proc) -> s;

@@ -138,7 +138,7 @@ disagree.
 Three options:
 
 1. **Keep Lock 2.** Machine verdicts teach and never certify. A spoken
-   criterion measures human checks only. Honest, and it makes the whole
+   criterion measures human checks only. Correct, and it makes the whole
    audio stack a practice tool that `:status` never mentions. The scorer
    becomes something the student uses and the ladder ignores.
 2. **Open Lock 2, and report two numbers that are never averaged.**
@@ -203,7 +203,7 @@ and none of that is fluency.
 **Recommend: spoken criteria carry `no_floor`, the status row omits the
 speed figure rather than printing a meaningless one, and `--check`
 refuses a spoken exit that names a numeric floor** -- so the next
-criterion added cannot quietly reintroduce it. That last clause is the
+criterion added cannot reintroduce it. That last clause is the
 pattern the ladder already uses on itself: `--check` refuses a rung with
 no exit criterion, because A1 and C1 each shipped without one.
 

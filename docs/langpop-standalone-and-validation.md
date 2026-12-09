@@ -83,8 +83,8 @@ Three ways, and I would not vendor:
 1. **Declare a minimum Poplog, and check it at startup.** `langpop.p`
    already runs a `--check`; add to it a probe for `json_object` and
    `jsonrpc_obj` and fail with the sentence *"needs Poplog with
-   lib/jsonrpc (2026-10-20 or later); see README"*. Cheapest, honest,
-   and it fails at the only moment anybody can act on it.
+   lib/jsonrpc (2026-10-20 or later); see README"*. Cheapest, and it
+   fails at the only moment anybody can act on it.
 2. **Vendor `json.p` and `jsonrpc.p` into `lib/`** and prepend to
    `popautolist`. Works offline, and guarantees drift: two copies of a
    library whose bugs are being fixed in the other repo.
@@ -217,7 +217,7 @@ decides Part 3 by itself.
 
 ## Pre-school to N5, as a validation target
 
-The honest target, and the one the content can nearly reach:
+A target the content can nearly reach:
 
 1. **Content.** 602 more n5 words (the pool is cumulative: 198 held). The importer already does this
    (`import.p`, `tools/fetch-upstream.sh`, the n5 picks file); the
@@ -375,7 +375,7 @@ for a model.
 negligible, so the whole-ladder run can be a nightly job rather than an
 occasion.
 
-## Where a local model genuinely earns its place
+## Where a local model earns its place
 
 Four jobs the oracle student cannot do, all of them narrow:
 
@@ -407,7 +407,7 @@ minutes, and finds the same bugs.
 
 ## What this will actually find
 
-Honest expectations, ranked by how likely I think each is:
+Expectations, ranked by how likely I think each is:
 
 - **content bugs, in bulk** -- the okurigana class, the homophone ids,
   the `w_ki2` placeholder. A climb over 800 words meets every curation
@@ -449,8 +449,8 @@ did what the section above predicted, in order:
    runs over the whole journal, so a student who starts from zero
    carries every early mistake for ever: seed 42 plateaus near 0.57
    recognise-accuracy while demonstrably knowing all of it, and the
-   0.90 exit line may be unreachable for any genuine beginner. The
-   honest measure is probably recency-windowed (or read off current
+   0.90 exit line may be unreachable for anyone starting from zero. The
+   right measure is probably recency-windowed (or read off current
    beliefs, which already decay the past geometrically). Not changed:
    it moves an exit criterion, which is an owner's decision.
 
@@ -520,7 +520,7 @@ did what the section above predicted, in order:
    speaker, no microphone and no cache. Twelve of them, a thirteenth
    contrast (`/ts/`, for *presents* against *presence*), and a fourth
    criterion. `en preschool` now passes and the student advances to
-   a1, where 100 words exist of 500 wanted: the same honest curation
+   a1, where 100 words exist of 500 wanted: the same curation
    wall `ja n5` reports, reached from the other ladder.
 
 11. **The harness had to learn to come back tomorrow.** A run that
@@ -536,7 +536,7 @@ did what the section above predicted, in order:
    curation wall `en a1` reported -- 100 words where 500 are wanted --
    is gone: `exit(en, a1, vocabulary(500, read))` is met and the oracle
    now climbs pre-school, A1 and into A2, where it stops at 531 of
-   1000 -- every English word the graph holds, and the honest curation
+   1000 -- every English word the graph holds, and the curation
    wall one rung further up. The corpus share went 5.60% to 13.57%, and the word list now
    exercises every sound contrast a pronunciation rule can derive (10
    of 13; the other three are `s_final`, `s_stress` and `s_rhythm`,
@@ -619,7 +619,7 @@ did what the section above predicted, in order:
    、, 。, あなた and お前. It was found by trying to attest the N5
    tranche the way `graph/en/a1.pl` is attested: the check reported 僕 and
    誰 as absent from Japanese, which is false, so the check was wrong and
-   the reason is upstream. The file is the genuine
+   the reason is upstream. The file is the upstream
    `content/2018/ja/ja_full.txt`.
 
    Consequences, each one a claim withdrawn rather than a thing to fix:
@@ -863,7 +863,7 @@ did what the section above predicted, in order:
    `estimate(community)`: at that size the criterion asks for most of
    what any general corpus holds above the N2 line, specialist tail and
    all. The second signal is worth having as a COLUMN a curator can see
-   -- agreement is a genuine quality mark at the top of the pool -- but
+   -- agreement is a quality mark at the top of the pool -- but
    it is not worth an upstream dependency, so it is recorded here with
    its recipe rather than wired in.
 
@@ -900,7 +900,7 @@ did what the section above predicted, in order:
    now the one selector: it skips what this student has already been
    given, and when everything assignable has been handed out it returns
    the oldest still-OPEN assignment as itself -- same id, nothing
-   appended -- because outstanding work is the honest answer to "what
+   appended -- because outstanding work is the answer to "what
    should I do away from the keyboard". Only when nothing is open is the
    answer nothing. The protocol reply gained an `again` field so a
    client can tell the two apart. No new API was needed for "the next

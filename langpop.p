@@ -442,7 +442,7 @@ define lp_cap_play() -> yes;
 enddefine;
 
 ;;; The languages the CLIENT can synthesise for itself.  Carried now and
-;;; NOT YET TRUSTED for askability, which is the honest half of this
+;;; NOT YET TRUSTED for askability, which is the cautious half of this
 ;;; change: lp_hear_question refuses to ask a word until a wav for it is
 ;;; cached at the normal rate, and that cache is on the server.  So a
 ;;; browser that says 日本語 perfectly well still gets no listening
@@ -546,7 +546,7 @@ enddefine;
 ;;; other path in the graph.  Resolving it through find_dir() rather
 ;;; than trusting the working directory is what lets the server be
 ;;; started from anywhere -- the same fix c9a72f0 made for the graph
-;;; files themselves, which this would otherwise have quietly undone.
+;;; files themselves, which this would otherwise have undone.
 define lp_photo_file(item) -> path;
     lvars item, rel = lp_photos(item);
     ;;; A quoted atom comes back from Prolog as a WORD, not a string, and
@@ -697,7 +697,7 @@ enddefine;
 ;;; would have gone straight back to locking the whole English ladder.
 ;;; That is the defect 570849c fixed, re-entering by the back door.
 ;;;
-;;; The honest test was never about the channel in the abstract: it is
+;;; The right test was never about the channel in the abstract: it is
 ;;; whether THIS ITEM can be asked about at all.  A prerequisite nothing
 ;;; can check does not hold the door shut, and it makes no difference
 ;;; whether the reason is a missing microphone or a missing probe.
@@ -782,7 +782,7 @@ enddefine;
 ;;; tv is `yes` for a statement true of the photograph and `no` for one
 ;;; plainly false of it.  Both are kept, and both are content: a
 ;;; distractor that has been checked against the picture is as much a
-;;; curated fact as the key is.
+;;; hand-picked fact as the key is.
 define :prolog lp_depict/3(i, tv, t, contn);
     lvars i, tv, t, contn, id = prolog_deref(i);
     ;;; The statement is stored as a STRING.  A quoted atom derefs to a
@@ -962,7 +962,7 @@ define lp_generated_files() -> l; lvars l = GRAPH_GENERATED; enddefine;
 ;;; graph/*/generated/*.pl aside and back by hand, and that is a shell
 ;;; dance with a hole in it: a restore that puts the English files in the
 ;;; Japanese directory leaves a tree that still loads, still passes
-;;; --check with the same item count, and quietly drops 28 checks,
+;;; --check with the same item count, and drops 28 checks without a word,
 ;;; because a generated file that is not where the manifest says is
 ;;; indistinguishable from one that was never built.  It happened here,
 ;;; and the `ls | wc -l` that was meant to confirm the restore is what
@@ -1139,7 +1139,7 @@ define lp_term_str(t) -> s;
 enddefine;
 
 ;;; ------------------------------------------------------------- evidence
-;;; Latency is load-bearing here -- every pre-school exit criterion has a
+;;; Latency is essential here -- every pre-school exit criterion has a
 ;;; millisecond budget -- so it needs a REAL clock and not a CPU one.
 ;;; systime() is CPU time and barely moves while we wait for a human to
 ;;; type; sys_microtime() is microseconds of wall clock since the epoch
@@ -1153,8 +1153,8 @@ enddefine;
 
 ;;; -------------------------------------------------------------- muted
 ;;; A LISTENING QUESTION PLAYED INTO A MUTED SPEAKER is asked of a
-;;; student who heard nothing, and the answer -- a guess, or an honest "I
-;;; do not know" -- is filed against them.  lp_drill already refuses to
+;;; student who heard nothing, and the answer -- a guess, or "I do not
+;;; know" -- is filed against them.  lp_drill already refuses to
 ;;; mark a question it could not PLAY; a muted machine plays perfectly,
 ;;; to nobody.  The first report of "the audio is broken" on this tutor
 ;;; was a muted laptop.
@@ -1362,7 +1362,7 @@ enddefine;
 ;;; the importer from KANJIDIC's dot notation.  The brackets are ASCII
 ;;; in an otherwise-kana string, so the two procedures that need the
 ;;; semantics can parse them and everything that just prints the form
-;;; is honest for free.
+;;; is correct for free.
 define lp_kun_parts(g) -> (whole, stem);
     lvars g, i, c, whole = false, stem = false;
     g sys_>< '' -> g;
@@ -1411,7 +1411,7 @@ enddefine;
 ;;; build can draw a chart of.
 ;;;
 ;;; ASKED OF THE GRAPH, not written as `lp_lang == "ja"`.  A chart is a
-;;; picture of a set of grapheme items, so the honest question is
+;;; picture of a set of grapheme items, so the right question is
 ;;; whether this language HAS any -- which is the same move
 ;;; lp_place_axes makes when it derives the placement axes from the
 ;;; declared exit criteria rather than from a list of scripts.  A
@@ -1885,7 +1885,7 @@ vars lp_day_ms = 86400000;
 ;;; THE PERIOD, and why it is not a calendar month.
 ;;;
 ;;; Scoring that counts forever cannot be recovered from: a month of
-;;; honest beginner mistakes sits in the denominator of a 0.90 criterion
+;;; ordinary beginner mistakes sits in the denominator of a 0.90 criterion
 ;;; for the rest of the student's life, and the only cure is grinding
 ;;; thousands of answers on material they already know.  So the reading
 ;;; resets -- the READING, not the record.  The journal stays exactly as
@@ -2330,7 +2330,7 @@ define lp_schedule_advice() -> advice;
     returnif(worked * 2 >= elapsed);
     lp_period_sessions() -> (n, minutes);
     if n == 0 then
-        ;;; Nothing at all this period: the smallest honest thing to ask
+        ;;; Nothing at all this period: the smallest thing to ask
         ;;; for, rather than a schedule built out of no evidence.
         {% "daily", 1, 10 %} -> advice;
         return;
@@ -3551,7 +3551,7 @@ enddefine;
 ;;; the two agree would be a question with nothing in it.
 ;;;
 ;;; The twelve loanword traps are exactly this set, which is a happy
-;;; accident of what they were curated for rather than a coincidence:
+;;; accident of what they were picked for rather than a coincidence:
 ;;; they were chosen as words a Japanese speaker already half-knows in
 ;;; katakana.
 define lp_syl_material(skill) -> items;
@@ -3632,7 +3632,7 @@ enddefine;
 ;;;
 ;;; A Japanese speaker asked how many syllables `slim` has will answer
 ;;; four, because スマート has four beats -- and that is not a guess, it
-;;; is the katakana box, answered honestly.  So it is recorded as `near`
+;;; is the katakana box, answered correctly.  So it is recorded as `near`
 ;;; rather than `wrong`, and the tutor says which count they gave.  A
 ;;; verdict that only says `no` to this teaches nothing: they already
 ;;; know they got it wrong, and not why.
@@ -4247,7 +4247,7 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     lp_gloss_of(item, l1) -> key;
     ;;; No gloss in the student's language is not a reason to ask a
     ;;; broken question: fall back to the item's own language, which is
-    ;;; a harder question and an honest one.
+    ;;; a harder question but not a broken one.
     unless key then lp_gloss_of(item, lp_ilang(item)) -> key endunless;
     returnunless(key);
     key sys_>< '' -> key;
@@ -4264,7 +4264,7 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     ;;; four-option one, and both are better than none.  Walking forward
     ;;; from the ask count rather than striding by a constant is what
     ;;; keeps the three DISTINCT: a stride can land twice on the same
-    ;;; gloss and quietly make a four-option question a three.
+    ;;; gloss and make a four-option question a three.
     min(3, length(pool)) -> want;
     lp_asked(item) -> a;
     (a mod length(pool)) -> at;
@@ -4444,7 +4444,7 @@ enddefine;
 ;;; and both end in the same place: the item goes back in the queue and
 ;;; is asked again THIS session, after other questions have intervened.
 ;;;
-;;; The gap is the point, and it is what makes :oops honest.  :oops is
+;;; The gap is the point, and it is what makes :oops count.  :oops is
 ;;; used after the tutor has already said what the answer was, so asking
 ;;; again immediately would measure the echo rather than the memory --
 ;;; it would hand a free correct answer to anything got wrong.  Three
@@ -5193,7 +5193,7 @@ enddefine;
 
 ;;; ----------------------------------------------------------- assignments
 ;;; What cannot be verified in the session is assigned and self-reported.
-;;; A report carries a tier, and the tier is what keeps an honest student
+;;; A report carries a tier, and the tier is what keeps an accurate student
 ;;; and an optimistic one apart without calling either a liar.
 
 define lp_resource_for(item) -> r;
@@ -5231,7 +5231,7 @@ enddefine;
 ;;;
 ;;; When everything assignable has been assigned, the oldest one still
 ;;; OPEN comes back, with its own id and without appending anything:
-;;; outstanding work is the honest answer to "what should I do away from
+;;; outstanding work is the answer to "what should I do away from
 ;;; the keyboard". Only when nothing is open is the answer nothing.
 define lp_assign_pick() -> (item, r, again);
     lvars item = false, r = false, again = false, i, rr, e, oldest = false;
@@ -6135,7 +6135,7 @@ enddefine;
 ;;;
 ;;; Pulled out of lp_status because the zine prints the same thing on
 ;;; paper, and two renderings of a number is one too many: the sheet
-;;; would quietly drift from the screen and nobody would notice which
+;;; would drift from the screen and nobody would notice which
 ;;; was right.  lp_status prints these; so does the booklet.
 ;;; One criterion, measured, as NUMBERS and not as a sentence:
 ;;;
@@ -6227,7 +6227,7 @@ define lp_status_rows() -> rows;
                     ;;; student who reviewed four kana out of sixty-nine
                     ;;; and got them all right reads as 100%, which is
                     ;;; the gaming the lifetime denominator was guarding
-                    ;;; against.  The window is only honest with a floor.
+                    ;;; against.  The window only works with a floor.
                     if length(row) > 6 then row(7) else false endif,
                     ;;; and how many are settled for good, which counts
                     ;;; towards the floor -- see lp_settled_count
@@ -6284,8 +6284,8 @@ enddefine;
 ;;; and holding the door shut on it would mean a student without a voice
 ;;; configured could never leave pre-school however well they read.  So
 ;;; an unmeasurable criterion is excused and SAID, by name, every time
-;;; the level is reported: excusing something quietly would be the
-;;; comfortable averaging the whole tier system exists to prevent.
+;;; the level is reported: excusing something without saying so would be
+;;; the comfortable averaging the whole tier system exists to prevent.
 
 define lp_criterion_met(r) -> (met, excused);
     lvars r, met = false, excused = false;
@@ -6385,7 +6385,7 @@ define lp_advance() -> moved;
     nxt -> moved;
 enddefine;
 
-;;; Said rather than done quietly, and said once.  A student who has
+;;; Said out loud, not just done, and said once.  A student who has
 ;;; just finished a rung should be told by the teacher, not discover it
 ;;; from a status screen three sessions later.
 define lp_announce_advance();
@@ -6565,8 +6565,9 @@ define lp_progress_span() -> n;
 enddefine;
 
 ;;; What a procedure prints, as a string.  printf goes through cucharout,
-;;; so that is the seam.  For the server, which has to send a client the
-;;; same lines the TUI shows rather than have every client word them.
+;;; so that is where to intercept it.  For the server, which has to send
+;;; a client the same lines the TUI shows rather than have every client
+;;; word them.
 define lp_printed(proc) -> s;
     lvars proc, s, buf = [];
     dlocal cucharout = procedure(c); lvars c; conspair(c, buf) -> buf endprocedure;
@@ -6806,7 +6807,7 @@ enddefine;
 
 ;;; Parse `[secs] [scenario] [say|understand]`, in any order.  Returns
 ;;; (ok, secs, scenario, say).  A word that is none of those is refused
-;;; by name and not skipped: "tran" quietly becoming "every scenario" is
+;;; by name and not skipped: "tran" turning into "every scenario" is
 ;;; a round the student did not ask for.
 define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
     lvars arg, timed, ok = true, secs = false, sit = false, w, rest = arg, a2, n,
@@ -7008,8 +7009,8 @@ define lp_status();
                [% lp_goal(), lp_crit_list(aside) %]);
     endif;
     if lexcused /== [] then
-        ;;; By name, every time.  Excusing something quietly would be
-        ;;; the comfortable averaging the tiers exist to prevent.
+        ;;; By name, every time.  Excusing something without saying so
+        ;;; would be the comfortable averaging the tiers exist to prevent.
         printf('    not checked on this machine, so not holding you back: %p\n',
                [% lp_crit_list(lexcused) %]);
     endif;
@@ -7113,7 +7114,7 @@ enddefine;
 ;;;                -- a limit of this build, recorded in
 ;;;                docs/langpop-pronunciation.md
 ;;;   unmeasured   nothing measures this criterion at all
-;;;                -- the honest verdict for coverage/2
+;;;                -- the correct verdict for coverage/2
 ;;;
 ;;; Only `short` is allowed to be large.  The others are each a claim the
 ;;; ladder makes and cannot cash.
@@ -7310,9 +7311,9 @@ define lp_audit_one(crit, level) -> (verdict, have, askable, want, silent);
     else
         ;;; An item-set criterion: recognise/1, skill/1.  Accuracy is
         ;;; measured over the answers given, so an item nobody can be
-        ;;; asked about does not cap the percentage -- it quietly leaves
-        ;;; the measurement, which is worse.  Both numbers are reported
-        ;;; so that a criterion measured over part of its set says so.
+        ;;; asked about does not cap the percentage -- it leaves
+        ;;; the measurement without a trace, which is worse.  Both numbers
+        ;;; are reported so that a criterion measured over part of its set says so.
         lp_criterion_items(crit) -> items;
         length(items) -> have;
         lvars audible = 0, rend = 0;
@@ -7649,7 +7650,7 @@ define lp_roll_guess_full(user, typed_name) -> (other, display, why);
     ;;; A WORD, because a student id is a word everywhere else in here
     ;;; (lp_user, lp_bkey, the profile path).  The roll's own keys are
     ;;; strings because they came back through JSON, and handing one of
-    ;;; those out would make the caller's == comparisons quietly fail --
+    ;;; those out would make the caller's == comparisons fail --
     ;;; a word and a string with the same characters print identically.
     (consword(best sys_>< ''), bd, bw) -> (other, display, why);
 enddefine;
@@ -8082,7 +8083,7 @@ define lp_show_audio(arg);
     elseif arg = 'off' then
         false -> lp_sound;
         printf('  Sound off.  No listening questions until :audio on --\n');
-        printf('  whatever needs your ear waits for it.\n');
+        printf('  anything asked by ear waits until then.\n');
     elseif arg = '' then
         printf('  Sound is %p.  (:audio on, :audio off)\n',
                [% if lp_sound then 'on' else 'off' endif %]);
@@ -8671,7 +8672,7 @@ enddefine;
 ;;; the terms the voice is on: named or absent, and absent without
 ;;; consequence.  That rule is what lets the suites pass on a machine
 ;;; with nothing installed, and it has a cost: a feature whose program is
-;;; missing does not fail, it quietly is not there.  The listening half
+;;; missing does not fail, it is simply not there.  The listening half
 ;;; of a rung is "not checkable here", a kana stays short, a card opens
 ;;; nowhere, and nothing says a `brew install` would change it.
 ;;;
@@ -9154,7 +9155,7 @@ enddefine;
 ;;; it, so `./langpop --lang` -- or any of the others with the value left
 ;;; off -- died with MISHAP NON-EMPTY LIST NEEDED and a Pop-11 stack
 ;;; trace, which tells a teacher nothing at all.  --voicetest is not in
-;;; the list: its item is genuinely optional and it already looks before
+;;; the list: its item is optional and it already looks before
 ;;; it takes.
 lconstant NEEDS_VALUE = ['--lang' '--l1' '--user' '--name' '--data'
                          '--day-ms' '--chart' '--audio' '--rate'];

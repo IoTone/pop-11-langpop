@@ -65,7 +65,7 @@ requires(s_schwa,  s_stress).
 % are one spelling, so a question offering both would be offering the
 % same option twice), s_schwa and s_rhythm (properties of a whole
 % utterance, not of a word).  --audit reports them as short rather than
-% pretending, and that is the honest state until a different probe exists.
+% pretending, and that is the correct state until a different probe exists.
 pair(s_r_l,    'right',   'light').
 pair(s_r_l,    'pray',    'play').
 pair(s_r_l,    'correct', 'collect').
@@ -120,7 +120,7 @@ pair(s_ts,      'presents', 'presence').
 % showing a meaning.  Folding them together would have let a reading
 % answer stand as evidence of hearing, which it is not -- so
 % sound_contrasts goes on saying needs_audio on a machine with no voice,
-% honestly, while written_confusions below can be finished today.
+% while written_confusions below can be finished today.
 %
 % The fourth argument is the cause, and it is one of the contrasts above
 % wherever one explains it.  It is NOT a prerequisite edge: see the note

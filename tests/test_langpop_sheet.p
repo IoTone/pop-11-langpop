@@ -49,7 +49,7 @@ check('か is the k row, first column',
 ;;; The d row has holes, and they are the truth about the table rather
 ;;; than a bug in the chart: ぢ and づ are spellings of じ and ず, not
 ;;; sounds of their own, so kana.pl does not hold them.  A hand-placed
-;;; grid would have quietly filled them in.
+;;; grid would have filled them in.
 lvars dr = lp_pos_in("d", [vowel k s t n_row h m y r w moraic g z d b p]);
 check('だ is there', hd(grid(dr, 1)), 'だ');
 check_false('ぢ is not', grid(dr, 2));
@@ -517,7 +517,7 @@ check_true('the measured criteria are worded for the reader too',
 check_false('and not twice, in English as well',
             issubstring('% right,', enz) /== false);
 
-;;; Which is only honest if the numbers are the SAME numbers: the page
+;;; Which only holds if the numbers are the SAME numbers: the page
 ;;; and the screen read one measurement, worded twice.
 lvars sr = lp_status_rows();
 check_true('there are criteria', sr /== []);
