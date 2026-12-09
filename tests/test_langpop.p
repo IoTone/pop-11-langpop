@@ -256,9 +256,9 @@ check('nor is a talker',
 lp_goal_set("travel").erase;
 lp_plan() -> ph_plan;
 check('a traveller is, first', lp_kind(hd(ph_plan)), "phrase");
-check('the thirty-two that need no katakana',
+check('the sixty-two that need no katakana',
       length([% for ph_i in ph_plan do
-                    if lp_kind(ph_i) == "phrase" then ph_i endif endfor %]), 32);
+                    if lp_kind(ph_i) == "phrase" then ph_i endif endfor %]), 62);
 check_false('a loanword waits for it', member("t_toire", ph_plan));
 check_true('with the words after', member("w_neko", ph_plan));
 check('the first thing asked is a phrase', lp_kind(lp_choose(ph_plan)), "phrase");
@@ -1915,6 +1915,8 @@ check_false('and neither is something that is not kana at all',
 ;;; pattern.  form(p_kore_wa_desu, hiragana, 'これは___です') -- a
 ;;; pattern's form is a TEMPLATE and not a word, and the check reported
 ;;; its underscores as unknown kana, which is how this one was found.
+check('the comma is declared, for the phrases that ask two things',
+      lp_modifier_of('、') /== false, true);
 check('the pattern placeholder is declared', lp_modifier_of('_'),
       "placeholder");
 
@@ -3798,7 +3800,7 @@ check('no option twice', length(ph_opts),
                 endfor %]));
 lp_goal_set("travel").erase;
 lp_phrase_counts() -> (ph_r, ph_h, ph_t);
-check('none known yet, of 38', [% ph_r, ph_h, ph_t %], [0 0 38]);
+check('none known yet, of 73', [% ph_r, ph_h, ph_t %], [0 0 73]);
 mark_known("t_ikura");
 lp_phrase_counts() -> (ph_r, ph_h, ph_t);
 check('one read', ph_r, 1);
@@ -3912,6 +3914,23 @@ for rp_i in lp_phrase_items(false) do
 endfor;
 check('no reply question offers a second right answer, whichever cue is its turn',
       rp_bad, []);
+
+;;; And for somebody learning Japanese: the same drill, from the pairs
+;;; in graph/ja/travel.pl, with the same rule.
+"ja" -> lp_lang;
+lp_phrase_question("tr_cardde") -> (sh, pr, an, op);
+check('a Japanese reply shows what was said', pr, 'おしはらいはげんきんですか、カードですか');
+check('and offers what to say back', op(strnumber(hd(an))) sys_>< '', 'カードでおねがいします');
+check_true('every Japanese scenario but the street has replies',
+           [% for sit in lp_phrase_situations() do
+                  if lp_phrase_items(sit) == [] then sit endif endfor %] = [street]);
+check('a phrase from the older list can be a reply', lp_cues("t_futari"), [tc_nanmei]);
+[] -> rp_bad;
+for rp_i in lp_phrase_items(false) do
+    unless no_other_reply(rp_i) then rp_bad <> [^rp_i] -> rp_bad endunless;
+endfor;
+check('no Japanese reply question offers a second right answer', rp_bad, []);
+"en" -> lp_lang;
 check_true('the task line says it is a reply',
            issubstring('REPLY', lp_task_line("er_cardplease", "read", "pick", 'Cash or card?')));
 false -> lp_phrase_say;

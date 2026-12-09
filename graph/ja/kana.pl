@@ -425,6 +425,11 @@ modifier('ー', katakana, mora_long_vowel).
 % underscores as unknown kana -- which is how this one was found.
 modifier('_', any, placeholder).
 
+% Nor is the comma, which the travel phrases need where two questions
+% are one sentence: していせきですか、じゆうせきですか.  It is read as a
+% pause and asks nothing of the reader's kana.
+modifier('、', any, punctuation).
+
 % --- The mora skills carry their own question ----------------------------
 % A mora is a unit of TIME, and nothing about reading a kana demonstrates
 % it: --audit reported skill(mora_count) and skill(mora_sokuon) as `thin`

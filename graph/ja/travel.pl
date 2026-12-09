@@ -86,9 +86,104 @@ travel_ja(t_byouin,      help,   'びょういんはどこですか',   'Where i
 travel_ja(t_passport,    help,   'パスポートをなくしました', 'I have lost my passport').
 travel_ja(t_keisatsu,    help,   'けいさつをよんでください', 'Please call the police').
 
+% --- What is said to you, and what you say back ---------------------------
+% The cues (tc_) are said TO the traveller and the replies (tr_) are
+% theirs; the lists above are mostly what the traveller says.  The
+% English list has the same pairs for the other direction.
+%
+% reply(Cue, Reply), at the foot of the file, joins them, and the rule
+% is the English file's: EVERY reply here that would do for a cue is
+% declared for it, because the drill takes its wrong options from the
+% replies that are NOT declared.  Some phrases above are replies too
+% (ふたりです, みずをください), and a cue may be one already in the
+% lists (ふくろはいりますか).
+travel_ja(tc_dokokara,   basics, 'どこからきましたか',       'Where are you from?').
+travel_ja(tr_amerika,    basics, 'アメリカからきました',     'I am from America').
+travel_ja(tc_nihongo,    basics, 'にほんごがはなせますか',   'Can you speak Japanese?').
+travel_ja(tr_sukoshi,    basics, 'すこしだけはなせます',     'Just a little').
+travel_ja(tc_hajimete,   basics, 'にほんははじめてですか',   'Is this your first time in Japan?').
+travel_ja(tr_hajimete,   basics, 'はい、はじめてです',       'Yes, it is my first time').
+travel_ja(tc_mokuteki,   basics, 'りょこうのもくてきはなんですか', 'What is the purpose of your trip?').
+travel_ja(tr_kankou,     basics, 'かんこうです',             'Sightseeing').
+
+travel_ja(tc_dochira,    train,  'どちらまでですか',         'Where are you going?').
+travel_ja(tr_kyouto,     train,  'きょうとまでおねがいします', 'To Kyoto, please').
+travel_ja(tc_seki,       train,  'していせきですか、じゆうせきですか',
+                                                             'Reserved or unreserved seat?').
+travel_ja(tr_jiyuuseki,  train,  'じゆうせきでおねがいします', 'Unreserved, please').
+
+travel_ja(tc_passport,   hotel,  'パスポートをおねがいします', 'Your passport, please').
+travel_ja(tr_douzo,      hotel,  'はい、どうぞ',             'Here you are').
+travel_ja(tc_nanpaku,    hotel,  'なんぱくですか',           'How many nights?').
+travel_ja(tr_sanpaku,    hotel,  'さんぱくです',             'Three nights').
+travel_ja(tc_onamae,     hotel,  'おなまえをおねがいします', 'Your name, please').
+travel_ja(tr_smith,      hotel,  'スミスです',               'It is Smith').
+
+travel_ja(tc_nanmei,     food,   'なんめいさまですか',       'How many people?').
+travel_ja(tr_yonin,      food,   'よにんです',               'There are four of us').
+travel_ja(tc_chuumon,    food,   'ごちゅうもんはおきまりですか', 'Are you ready to order?').
+travel_ja(tr_mousukoshi, food,   'もうすこしまってください', 'Please wait a little').
+travel_ja(tc_nomimono,   food,   'おのみものはいかがですか', 'Anything to drink?').
+travel_ja(tc_ikaga,      food,   'おしょくじはいかがでしたか', 'How was your meal?').
+travel_ja(tc_tennai,     food,   'てんないでおめしあがりですか', 'Will you eat here?').
+travel_ja(tr_mochikaeri, food,   'もちかえりでおねがいします', 'To go, please').
+
+travel_ja(tc_shiharai,   shop,   'おしはらいはげんきんですか、カードですか',
+                                                             'Cash or card?').
+travel_ja(tr_cardde,     shop,   'カードでおねがいします',   'Card, please').
+travel_ja(tc_sagashi,    shop,   'なにかおさがしですか',     'Are you looking for something?').
+travel_ja(tr_miteru,     shop,   'みているだけです',         'I am just looking').
+travel_ja(tr_daijoubu,   shop,   'いいえ、だいじょうぶです', 'No, I am fine').
+
+travel_ja(tc_daijoubu,   help,   'だいじょうぶですか',       'Are you all right?').
+travel_ja(tc_doushita,   help,   'どうしましたか',           'What is the matter?').
+travel_ja(tr_kibun,      help,   'きぶんがわるいです',       'I feel sick').
+travel_ja(tr_isha,       help,   'いしゃがひつようです',     'I need a doctor').
+
 travel_ja_kata(t_toire).
 travel_ja_kata(t_checkin).
 travel_ja_kata(t_checkout).
 travel_ja_kata(t_menu).
 travel_ja_kata(t_card).
 travel_ja_kata(t_passport).
+travel_ja_kata(tr_amerika).
+travel_ja_kata(tc_passport).
+travel_ja_kata(tr_smith).
+travel_ja_kata(tc_shiharai).
+travel_ja_kata(tr_cardde).
+
+% reply(Cue, Reply).  Read down a cue's lines for everything that would
+% do as an answer to it.
+reply(tc_dokokara,  tr_amerika).
+reply(tc_nihongo,   tr_sukoshi).
+reply(tc_hajimete,  tr_hajimete).
+reply(tc_mokuteki,  tr_kankou).
+reply(tc_dochira,   tr_kyouto).
+reply(tc_seki,      tr_jiyuuseki).
+reply(tc_passport,  tr_douzo).
+reply(tc_nanpaku,   tr_sanpaku).
+reply(tc_onamae,    tr_smith).
+reply(tc_nanmei,    tr_yonin).
+reply(tc_nanmei,    t_futari).
+reply(tc_chuumon,   tr_mousukoshi).
+reply(tc_chuumon,   t_kore).
+reply(tc_chuumon,   t_mizu).          % an order, and a fair one
+reply(tc_nomimono,  t_mizu).
+reply(tc_nomimono,  tr_mousukoshi).
+reply(tc_nomimono,  t_kore).
+reply(tc_nomimono,  tr_daijoubu).     % no thank you
+reply(tc_ikaga,     t_oishikatta).
+reply(tc_tennai,    tr_mochikaeri).
+reply(tc_shiharai,  tr_cardde).
+reply(t_fukuro,     tr_daijoubu).
+reply(tc_sagashi,   tr_miteru).
+reply(tc_sagashi,   tr_daijoubu).
+reply(tc_sagashi,   t_kore).          % holding it up
+reply(tc_daijoubu,  tr_kibun).
+reply(tc_daijoubu,  tr_isha).
+reply(tc_daijoubu,  t_tasukete).
+reply(tc_daijoubu,  tr_daijoubu).
+reply(tc_doushita,  tr_kibun).
+reply(tc_doushita,  tr_isha).
+reply(tc_doushita,  t_tasukete).
+reply(tc_doushita,  t_passport).
