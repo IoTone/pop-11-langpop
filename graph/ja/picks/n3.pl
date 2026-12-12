@@ -206,7 +206,7 @@ pick(w_kinko,           ja, n3, word, jmdict('1242850')).  % きんこ safe; str
 pick(w_naibu,           ja, n3, word, jmdict_kanji('内部')).
 pick(w_shokuryou,       ja, n3, word, jmdict_kanji('食料')).
 pick(w_tokui,           ja, n3, word, jmdict_kanji('得意')).
-pick(w_shiwaza,         ja, n3, word, jmdict_kanji('仕業')).
+pick(w_shiwaza,         ja, n3, word, jmdict('1304870')).  % しわざ deed; act; JMdict added しぎょう
 pick(w_taiki,           ja, n3, word, jmdict_kanji('待機')).
 pick(w_kaihatsu,        ja, n3, word, jmdict_kanji('開発')).
 pick(w_jijou,           ja, n3, word, jmdict_kanji('事情')).
@@ -931,7 +931,7 @@ pick(w_akuji,           ja, n3, word, jmdict_kanji('悪事')).
 pick(w_shougo,          ja, n3, word, jmdict_kanji('正午')).
 pick(w_ichiya,          ja, n3, word, jmdict_kanji('一夜')).
 pick(w_tehon,           ja, n3, word, jmdict_kanji('手本')).
-pick(w_gehin,           ja, n3, word, jmdict_kanji('下品')).
+pick(w_gehin,           ja, n3, word, jmdict('1186230')).  % げひん vulgar; JMdict added げぼん
 pick(w_kaika,           ja, n3, word, jmdict_kanji('階下')).
 pick(w_kouhan,          ja, n3, word, jmdict_kanji('後半')).
 pick(w_tokai,           ja, n3, word, jmdict_kanji('都会')).
@@ -1629,7 +1629,7 @@ pick(w_katsuryoku,      ja, n3, word, jmdict_kanji('活力')).
 pick(w_hokou,           ja, n3, word, jmdict('1514370')).  % ほこう walking; walk
 pick(w_jisaku,          ja, n3, word, jmdict_kanji('自作')).
 pick(w_ryouashi,        ja, n3, word, jmdict_kanji('両足')).
-pick(w_sairai,          ja, n3, word, jmdict_kanji('再来')).
+pick(w_sairai,          ja, n3, word, jmdict('1293630')).  % さいらい return; JMdict added さらい
 pick(w_kanetsu,         ja, n3, word, jmdict_kanji('加熱')).
 pick(w_zenchou,         ja, n3, word, jmdict_kanji('前兆')).
 pick(w_hitorikko,       ja, n3, word, jmdict_kanji('一人っ子')).

@@ -54,7 +54,7 @@
 % --- The world ------------------------------------------------------------
 pick(w_yama,       ja, n5, word, jmdict('1302680')).
 pick(w_kawa, ja, n5, word, jmdict_kanji('川')).
-pick(w_umi,        ja, n5, word, jmdict_kanji('海')).
+pick(w_umi,        ja, n5, word, jmdict('1201190')).  % うみ sea; JMdict added わた/わだ under 海
 pick(w_sora, ja, n5, word, jmdict('1245290')).
 pick(w_hana, ja, n5, word, jmdict_kanji('花')).
 pick(w_ki, ja, n5, word, jmdict('1534520')).
@@ -737,7 +737,7 @@ pick(w_sentaku,    ja, n5, word, jmdict_kanji('洗濯')).
 pick(w_naosu,      ja, n5, word, jmdict_kanji('直す')).
 pick(w_kowareru,   ja, n5, word, jmdict_kanji('壊れる')).
 pick(w_kesu,       ja, n5, word, jmdict_kanji('消す')).
-pick(w_tsukeru,    ja, n5, word, jmdict_kanji('付ける')).
+pick(w_tsukeru,    ja, n5, word, jmdict('1495770')).  % つける to attach; JMdict added the suffix づける
 pick(w_kiru_wear,  ja, n5, word, jmdict_kanji('着る')).
 pick(w_nugu,       ja, n5, word, jmdict_kanji('脱ぐ')).
 pick(w_haku,       ja, n5, word, jmdict_kanji('履く')).
