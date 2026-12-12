@@ -4530,6 +4530,9 @@ The rung still cannot be left, for two reasons that are not vocabulary:
   now is the grammar words the first function-word tranche
   (docs/langpop-function-words.md, 2026-11-01) did not take: *will,
   would, if, at, him, her, from, about, by, or*.
+  The second list, 204 rows worth about 17 points, is proposed in
+  docs/langpop-function-words-2.md (2026-12-13). It reaches about 90%,
+  not 95.
 
 No Japanese reader has checked the glosses yet.
 

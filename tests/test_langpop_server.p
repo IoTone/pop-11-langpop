@@ -734,6 +734,38 @@ check_true('coverage is measured or says it is not',
            av('verdict') = 'short' or av('verdict') = 'ok'
            or av('verdict') = 'unmeasured');
 
+;;; And whether each rung can be left, worked out from the same rows:
+;;; one entry per rung, with the worst blocker on it.
+check('every rung is reported', length(au('rungs')), length(lp_ladders));
+vars aur1 = au('rungs')(1);
+check_true('a rung names its language, level and verdict',
+           isstring(aur1('language')) and isstring(aur1('level'))
+           and isstring(aur1('verdict')));
+check_true('and counts its criteria', isinteger(aur1('criteria')));
+
+;;; A COVERAGE CRITERION ON STATUS, measured.  It said `needs the
+;;; content build` for as long as the wire existed, after the content
+;;; build had begun importing the frequency list, so a client showed
+;;; the criterion that holds English B1 shut with no number at all.
+result('langpop/register', jsonrpc_obj([% 'student_id', 'reader',
+                                          'language', 'en' %])).erase;
+vars cvsid = result('langpop/session.open',
+                    jsonrpc_obj([% 'student_id', 'reader' %]))('session_id');
+"b1" -> lp_level;
+vars cvst = result('langpop/status', jsonrpc_obj([% 'session_id', cvsid %])),
+     cvc = false;
+lvars cvx;
+for cvx in [% explode(cvst('criteria')) %] do
+    if cvx('kind') = 'coverage' then cvx -> cvc endif;
+endfor;
+check_true('B1 has a coverage criterion on status', cvc /== false);
+check('it wants 95 points of running text', cvc('want'), 95);
+check('a new student has none of it', cvc('have'), 0);
+check('on the reading channel', cvc('channel'), 'read');
+check_true('measured exactly when the words carry frequencies',
+           cvc('measured') == (lp_freq_count() > 0));
+check_true('and no placeholder note', cvc('note') == false);
+
 ;;; One language at a time, for a client drawing one ladder.
 vars auja = result('langpop/audit', jsonrpc_obj([% 'language', 'ja' %]));
 check_true('filtering by language returns fewer',
@@ -741,6 +773,10 @@ check_true('filtering by language returns fewer',
 check_true('and only that language',
            [% lvars i; for i from 1 to length(auja('criteria')) do
                   unless auja('criteria')(i)('language') = 'ja'
+                  then 1 endunless endfor %] == []);
+check_true('its rungs too',
+           [% lvars i; for i from 1 to length(auja('rungs')) do
+                  unless auja('rungs')(i)('language') = 'ja'
                   then 1 endunless endfor %] == []);
 
 

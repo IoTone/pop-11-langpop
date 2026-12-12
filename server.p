@@ -1341,10 +1341,23 @@ define lp_m_status(msg) -> res;
                               'want', prolog_full_deref(prolog_arg(1, c)),
                               'in_graph', lp_count_items("kanji") %])
            elseif prolog_complexterm(c) and prolog_functor(c) == "coverage" then
+               ;;; Percentage points of the corpus, both of them: what the
+               ;;; mastered words carry, and what the rung wants.  `words`
+               ;;; is how many words carry a frequency at all, so a client
+               ;;; can say over what.  `measured` false when the content
+               ;;; build did not import a frequency list -- nothing here
+               ;;; can say how much real text a student reads then, and a
+               ;;; 0 would say they read none of it.
+               lvars caxis = prolog_deref(prolog_arg(1, c)), cfrac, cnw, cscale;
+               lp_coverage(lp_cov_channel(caxis), false) -> (cfrac, cnw, cscale);
                jsonrpc_obj([% 'criterion', lp_term_str(c),
                               'says', lp_crit_plain(c),
                               'kind', 'coverage',
-                              'note', 'needs the content build' %])
+                              'channel', lp_jkey(lp_cov_channel(caxis)),
+                              'measured', cscale and true,
+                              'have', if cscale then round(cfrac * 100) else 0 endif,
+                              'want', round(prolog_full_deref(prolog_arg(2, c)) * 100),
+                              'words', if cscale then lp_freq_count() else 0 endif %])
            else
                lp_criterion_items(c) -> items;
                ;;; Reviews, this period -- see lp_measure_in.  `need` is
@@ -1810,7 +1823,17 @@ define lp_m_audit(msg) -> res;
     lvars msg, res, r, lang = lp_param(msg, 'language'), rows;
     if lang then consword(lang sys_>< '') -> lang endif;
     lp_audit() -> rows;
-    jsonrpc_obj([% 'criteria',
+    jsonrpc_obj([% 'rungs',
+        ;;; Whether each rung can be left, from the same rows.  `verdict`
+        ;;; is the worst blocker on it, as --audit's second table.
+        lp_vec([% for r in lp_audit_rungs_of(rows) do
+            nextif(lang and r(1) /== lang);
+            jsonrpc_obj([% 'language', lp_jkey(r(1)),
+                           'level', lp_jkey(r(2)),
+                           'criteria', r(3),
+                           'verdict', lp_jkey(r(4)) %]);
+        endfor %]),
+        'criteria',
         lp_vec([% for r in rows do
             nextif(lang and r(1) /== lang);
             jsonrpc_obj([% 'language', lp_jkey(r(1)),
@@ -1823,8 +1846,11 @@ define lp_m_audit(msg) -> res;
                            ;;; count has no target, and a 0 there would
                            ;;; read as one that wants nothing.
                            'wanted', if r(7) then r(7) else json_null endif,
-                           'short_by', if r(4) == "short" then r(7) - r(6)
-                                       else json_null endif %]);
+                           'short_by', if r(4) == "short" or r(4) == "unrendered"
+                                       then r(7) - r(6)
+                                       else json_null endif,
+                           ;;; items of an item-set criterion nothing can ask
+                           'silent', r(8) %]);
         endfor %]) %]) -> res;
 enddefine;
 

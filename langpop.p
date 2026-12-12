@@ -7392,12 +7392,15 @@ enddefine;
 ;;; it is: a rung with no exit is a bug in the ladder, an unmeasured
 ;;; criterion is a hole in the design, short is curation, and needs
 ;;; audio is a limit of this build that is written down elsewhere.
-define lp_audit_rungs() -> rows;
-    lvars l, r, rows = [], lang, level, n, verdict, seen;
+;;; From the criteria rows, which the caller passes in.  This used to
+;;; call lp_audit() once per rung, inside the loop over the ladders, so
+;;; --audit ran the whole audit thirteen times and took half a minute.
+define lp_audit_rungs_of(crows) -> rows;
+    lvars crows, l, r, rows = [], lang, level, n, verdict, seen;
     for l in lp_ladders do
         hd(l) -> lang; hd(tl(tl(l))) -> level;
         [] -> seen; 0 -> n;
-        for r in lp_audit() do
+        for r in crows do
             nextunless(r(1) == lang and r(2) == level);
             n + 1 -> n;
             unless member(r(4), seen) then seen <> [% r(4) %] -> seen endunless;
@@ -7421,14 +7424,18 @@ define lp_audit_rungs() -> rows;
     endfor;
 enddefine;
 
+define lp_audit_rungs() -> rows;
+    lp_audit_rungs_of(lp_audit()) -> rows;
+enddefine;
+
 ;;; A RUNG BLOCKED ONLY BY AUDIO CAN STILL BE LEFT, and saying "not yet"
 ;;; of it contradicted the engine, which excuses a criterion nothing here
 ;;; can measure and moves the student up.  Two different questions were
 ;;; being answered with one word: can this rung be left (yes), and will
 ;;; everything on it have been measured when it is (no).  Both are worth
 ;;; printing and only the first is a blocker.
-define lp_audit_rungs_show();
-    lvars r, rows = lp_audit_rungs(), bad = 0, excused = 0;
+define lp_audit_rungs_show(crows);
+    lvars crows, r, rows = lp_audit_rungs_of(crows), bad = 0, excused = 0;
     printf('\n  %p%p%p%p\n',
            [% lp_pad('lang', 6), lp_pad('level', 11),
               lp_pad('criteria', 10), 'can it be left?' %]);
@@ -7485,7 +7492,7 @@ define lp_audit_show();
     endfor;
     ;;; Said plainly, because the three are not the same problem and a
     ;;; single "N failing" would hide which of them anyone can fix.
-    lp_audit_rungs_show();
+    lp_audit_rungs_show(rows);
     printf('\n  thin        = passes on fewer than %p askable items\n', [^AUDIT_THIN]);
     printf('  short       = curation: the criterion works, the content is thin\n');
     printf('  unrendered  = the content is there and unsaid: run --audio <level>\n');

@@ -888,7 +888,9 @@ student moves up, and the tutor says which criterion it could not ask
 about. A rung of nothing but excuses does not pass.
 
 `langpop/audit` is the same report on the wire, with `"short_by"`
-pre-computed and `"wanted": null` on a criterion that is not a count. No
+pre-computed and `"wanted": null` on a criterion that is not a count.
+`"rungs"` is the second table: each rung, how many criteria it has, and
+the worst blocker on it. No
 session is needed — this is a property of the graph, not of anybody's
 progress. A client that draws a ladder wants it: showing a student
 `kanji(2230)` as a goal they are 0.05% of the way to, when the graph holds
@@ -2528,7 +2530,7 @@ shim. `--port N` for TCP, nothing for stdio.
 | `langpop/shown` | "the question is on the screen now": the server credits the delay it measured since it sent the question, up to 1.5 s, once per question |
 | `langpop/explain` | the derivation: prerequisites, provenance, belief |
 | `langpop/progress` | the last four weeks: `text` (the lines `:progress` prints) and `days` (answers, right, minutes, typical time, a day each) |
-| `langpop/status` | the level's exit criteria, measured. Each measured criterion carries `to_work_on` (the items whose latest review was slow or wrong, with form, outcome and time) and `not_reviewed` |
+| `langpop/status` | the level's exit criteria, measured. Each measured criterion carries `to_work_on` (the items whose latest review was slow or wrong, with form, outcome and time) and `not_reviewed`. A coverage criterion carries `have` and `want` in percentage points of the corpus, and `measured: false` when no frequency list was imported |
 | `langpop/placement.next` / `placement.report` | find out where they are |
 | `langpop/aids` | which helps are on, and switching them |
 | `langpop/goal` | what the student is learning for; with `goal`, set it. `assumed: true` means nobody has asked them yet. `langpop/status` carries `goal`, `goal_assumed` and `outside_goal` |
