@@ -4500,3 +4500,32 @@ what it changed is in c85b2f2 and the two sections above.
   passed alone and on two reruns. Not reproduced.
 - Should placement ask more than four questions per level before
   taking hundreds of items as known? Not decided.
+
+## B1: 1,608 words, and what the rung still lacks
+
+graph/en/b1.pl takes `vocabulary(2500, read)` to 2,725 and passes it.
+The pool was tools/draft-en.py's down to rank 8,000 of en_50k (about
+4,600 clean candidates). It was read in four rank bands, each word kept
+or not on whether a B1 learner needs it, and the four drafts were merged
+by a script that refuses a word already taught, a word not in the pool,
+a taken id, and a Japanese gloss shared with any other English item.
+
+The merge found 35 glosses shared ACROSS bands, every one a pair of
+synonyms that two readers each gave the obvious Japanese: huge and
+enormous both 巨大な, prize and award both 賞, check and confirm both
+確認する. That is the shape of B1 -- it is largely the second word for
+things A2 named -- and it is why the gloss rule exists. Each pair now has
+the Japanese that tells it apart, and two words with no honest way to
+(chorus beside choir, racing beside race) were dropped.
+
+All 1,608 resolve in CMUdict, so every B1 word has a pronunciation and
+the sound-contrast edges, and all are in the frequency list.
+
+The rung still cannot be left, for two reasons that are not vocabulary:
+
+- `vocabulary(2000, hear)` waits on recordings: `--audio b1`.
+- `coverage(reading, 0.95)` reads 60%. The words that move it are the
+  function words, and docs/langpop-function-words.md still holds that
+  decision open. B1 content words moved it five points.
+
+No Japanese reader has checked the glosses yet.

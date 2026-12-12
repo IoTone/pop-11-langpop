@@ -598,6 +598,7 @@ outside that list is allowed in.
 | `graph/en/items.pl` | 13 sound contrasts, 12 loanword traps, 12 written confusions | 40 |
 | `graph/en/a1.pl` | 552 A1 words with Japanese glosses, hand-written — 519 content words and the 33 function words that carry the corpus | 552 |
 | `graph/en/a2.pl` | the same for A2, whose count is measured over both, plus 4 grammar patterns | 550 words, 4 patterns |
+| `graph/en/b1.pl` | the same for B1, measured over all three | 1,608 words |
 | `graph/resources.pl` | the catalogue: URLs and check dates, never content | 9 |
 | `graph/*/generated/*.pl` | content imported from reference sources; a build product, never committed | 8,392 items (ja): 2,230 kanji and 6,162 words; for English, facts only: 1,103 pronunciations, 1,069 frequencies |
 | `viewer/page.html` | the curator's view of all of it, filled by `dump.p` | — |
@@ -1137,7 +1138,10 @@ with other people: work, travel, money, health, school, the law, and the
 verbs and adjectives for change rather than things. The A2 count is
 measured over both files, because a vocabulary criterion counts everything
 at or below its rung, so the thousand words A2 asks for are 519 plus 550
-plus the pre-school dozen. The glosses are hand-written for a reason worth stating, because the
+plus the pre-school dozen. **1,608 B1 words** in `graph/en/b1.pl` take
+the count past B1's 2,500: the words of opinion, the news and the office,
+and the many near-synonyms of what A2 taught (enormous beside huge, award
+beside prize), each given the Japanese word that tells it apart. The glosses are hand-written for a reason worth stating, because the
 obvious shortcut does not work: JMdict read backwards — find the entries
 whose English gloss is `water`, take their Japanese headwords — returns
 水分, お水 and ウォーター and never 水. An exact match on a gloss is not a
