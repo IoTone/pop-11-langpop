@@ -948,10 +948,13 @@ lconstant GRAPH_GENERATED = ['graph/ja/generated/n5-kanji.pl'
                              'graph/ja/generated/n1-kanji.pl'
                              'graph/en/generated/a1-sounds.pl'
                              'graph/en/generated/preschool-sounds.pl'
+                             'graph/en/generated/a1-inflections.pl'
                              'graph/en/generated/a1-frequency.pl'
                              'graph/en/generated/a2-sounds.pl'
+                             'graph/en/generated/a2-inflections.pl'
                              'graph/en/generated/a2-frequency.pl'
                              'graph/en/generated/b1-sounds.pl'
+                             'graph/en/generated/b1-inflections.pl'
                              'graph/en/generated/b1-frequency.pl'];
 
 define lp_generated_files() -> l; lvars l = GRAPH_GENERATED; enddefine;

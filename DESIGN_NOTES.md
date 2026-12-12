@@ -4515,7 +4515,7 @@ synonyms that two readers each gave the obvious Japanese: huge and
 enormous both 巨大な, prize and award both 賞, check and confirm both
 確認する. That is the shape of B1 -- it is largely the second word for
 things A2 named -- and it is why the gloss rule exists. Each pair now has
-the Japanese that tells it apart, and two words with no honest way to
+the Japanese that tells it apart, and two words with no fair way to
 (chorus beside choir, racing beside race) were dropped.
 
 All 1,608 resolve in CMUdict, so every B1 word has a pronunciation and
@@ -4524,8 +4524,65 @@ the sound-contrast edges, and all are in the frequency list.
 The rung still cannot be left, for two reasons that are not vocabulary:
 
 - `vocabulary(2000, hear)` waits on recordings: `--audio b1`.
-- `coverage(reading, 0.95)` reads 60%. The words that move it are the
-  function words, and docs/langpop-function-words.md still holds that
-  decision open. B1 content words moved it five points.
+- `coverage(reading, 0.95)` read 60% when B1 went in, 65% once
+  contraction halves counted for their words, and 73% once inflections
+  did (both below). B1 content words moved it five points. What moves it
+  now is the grammar words the first function-word tranche
+  (docs/langpop-function-words.md, 2026-11-01) did not take: *will,
+  would, if, at, him, her, from, about, by, or*.
 
 No Japanese reader has checked the glosses yet.
+
+## Contraction halves count for their word
+
+The subtitle tokeniser splits *don't* into `don` and `'t`, and the halves
+are 6.39% of the English corpus. They stayed in the denominator, which
+was right, and counted for nothing, which made 93.6% the highest coverage
+any vocabulary could reach: B1's 95% could not be passed by anyone.
+
+`import --source frequency` now sums each half into the count of the word
+it came from (`SHARD_OF` in import.p): `don` for *do*, `'t` for *not*,
+`'ll` for *will*. A student who knows *do* and *not* reads *don't*. The
+denominator is unchanged; the tokens are credited, not dropped, and only
+once the word is taught. `'s` (is, has, us, the possessive) goes to *is*
+and `'d` (would, had) to *would*, the commoner reading of each. `ain`
+has no word and still counts for nothing, 0.02%. A half never sets a
+word's rank.
+
+English reading coverage went from 60.4% to 65.2% with no word added.
+The gap report adds an untaught word's halves to its row, so *will*
+(0.27%) is listed at 0.67% with `'ll`.
+
+## Inflections count with their word
+
+Decided 2026-12-12. Nation's 95% is a figure over word families, which
+count a word's inflections with it; the graph teaches lemmas, so
+`coverage/2` was holding learners to a harder line than the one it cites,
+and the gap report listed *said*, *went*, *thought* and *years* as words
+nobody had taught.
+
+`import --source agid` reads AGID's `infl.txt` (pinned release
+2016.01.19, fetched and checksummed, never committed) and writes
+`inflection(Id, Form)` for each taught word, per level. The frequency
+import then adds an inflection's count to its word's, as it does a
+contraction half: never setting the rank, and only for a word whose own
+spelling is in the list. The gap report counts inflections as held.
+
+What is taken, and why each rule is there:
+
+- verbs and nouns only: adjective entries give `liver` from *live* and
+  `goer` from *go*;
+- variant level 0, no tag, no explanation: `saith 2`, `could {be_able}`
+  and `canned {preserve}` are out, so `could` and `would` stay words to
+  teach in their own right;
+- a form that is itself a taught word stays that word's: `left` is not
+  credited to *leave* while *left* is taught;
+- a form two taught words claim goes to neither: `lives` (*life*,
+  *live*), `leaves` (*leaf*, *leave*), `bases`, `skied`.
+
+AGID is sense-blind, as word families are: `cans` is credited to *can*
+the modal. The count is a family count, not a claim that the student
+knows every sense.
+
+4,972 inflections for 2,264 words across A1, A2 and B1. English reading
+coverage went from 65.2% to 73.5%.

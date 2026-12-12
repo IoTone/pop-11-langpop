@@ -19,6 +19,8 @@
 %   requires(Id, Pre)             the prerequisite DAG, within one language
 %   confusable(A, B, Why)         declared one way, read both ways
 %
+%   inflection(Id, Text)          an inflected spelling (`said` for say),
+%                                 counted for coverage, never asked
 %   rank(Id, Scale, N)            an ordinal difficulty proxy, lower first
 %       Scale   freq | grade | strokes
 %
@@ -409,6 +411,18 @@ freqs.
 
 corpora :- corpus(S, E, T), S \== none, lp_take(c(S, E, T)), fail.
 corpora.
+
+% An inflected spelling of a word the graph teaches: inflection(e_say,
+% 'said').  Imported from AGID (import.p --source agid), never committed.
+% It is not a form/3: nothing asks for `said` as the answer to `say`.
+% What it changes is coverage: the frequency import sums an inflection's
+% count into its word's, because the 95% reading line is measured over
+% word families, which count a word's inflections with it.  Guarded like
+% freq/3.
+inflection(none, none).
+
+inflections :- inflection(I, T), I \== none, lp_take(i(I, T)), fail.
+inflections.
 
 % What a level is called and what it is, in words a student can read.
 level_says :- level_name(L, V, N, _), level_means(L, V, M),

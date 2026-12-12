@@ -494,6 +494,17 @@ define imp_e_gloss(e);  lvars e; e(5) enddefine;
 define imp_e_reqs(e);   lvars e; e(6) enddefine;
 define imp_e_ranks(e);  lvars e; e(7) enddefine;
 
+;;; An eighth slot, only on the entries `--source agid` makes: the
+;;; inflected spellings credited to an item, written as inflection/2.
+define imp_entry_infl(id, infl) -> e;
+    lvars id, infl, e;
+    {% id, false, false, [], false, [], [], infl %} -> e;
+enddefine;
+define imp_e_infl(e);
+    lvars e;
+    if datalength(e) >= 8 then e(8) else [] endif
+enddefine;
+
 define imp_rank(e, name) -> v;
     lvars e, name, r, v = false;
     for r in imp_e_ranks(e) do
@@ -1088,6 +1099,20 @@ lconstant NOTICE = [
     'Development Group (EDRDG) and is used in conformance with the'
     'Group\'s licence: Creative Commons Attribution-ShareAlike 4.0.'
     'See https://www.edrdg.org/edrdg/licence.html .']
+ 'AGID'
+   ['Inflected forms from the Automatically Generated Inflection Database'
+    '(AGID) 2016.01.19, Copyright 2000-2014 by Kevin Atkinson.  Permission'
+    'to use, copy, modify, distribute and sell this database, the'
+    'associated scripts, the output created form the scripts and its'
+    'documentation for any purpose is hereby granted without fee, provided'
+    'that the above copyright notice appears in all copies and that both'
+    'that copyright notice and this permission notice appear in supporting'
+    'documentation.  Kevin Atkinson makes no representations about the'
+    'suitability of this array for any purpose.  It is provided "as is"'
+    'without express or implied warranty.  Its part-of-speech data derives'
+    'from WordNet 1.6, Copyright 1997 by Princeton University, and from'
+    'the UK Advanced Cryptics Dictionary, Copyright (c) J Ross Beresford'
+    '1993-1999; the README beside the source file holds their notices.']
  'FrequencyWords'
    ['Frequency counts from hermitdave/FrequencyWords, whose README states'
     '"MIT License for code.  CC-by-sa-4.0 for content." -- two named'
@@ -1140,6 +1165,7 @@ define imp_emit(es, srcname, path);
               if     srcname = 'JMdict'   then 'jmdict'
               elseif srcname = 'CMUdict'  then 'cmudict'
               elseif srcname = 'FrequencyWords' then 'frequency'
+              elseif srcname = 'AGID'     then 'agid'
               else   'kanjidic2' endif,
               imp_lang, imp_level, length(es), imp_atom(dt_iso(sys_real_time())) %]);
     for line in imp_extra do imp_pr('%p\n', [^line]) endfor;
@@ -1178,6 +1204,9 @@ define imp_emit(es, srcname, path);
                 imp_pr('freq(%p, %p, %p).\n',
                        [% imp_e_id(e), hd(r), hd(tl(tl(r))) %]);
             endunless;
+        endfor;
+        for r in imp_e_infl(e) do
+            imp_pr('inflection(%p, %p).\n', [% imp_e_id(e), imp_atom(r) %]);
         endfor;
         imp_out('\n');
     endfor;
@@ -1309,8 +1338,11 @@ define imp_has_form(id, script, text) -> yes;
     endfor;
 enddefine;
 
+;;; Defined further down, with the AGID import and the readers it shares.
+vars procedure (imp_inflections, imp_graph_words, imp_lines);
+
 define imp_verify(es, out) -> bad;
-    lvars es, out, e, f, r, bad = [], id, edges;
+    lvars es, out, e, f, r, bad = [], id, edges, infl = false;
     lp_load_except(false);              ;;; everything, including `out`
     lp_index();
     imp_edge_map() -> edges;
@@ -1345,6 +1377,15 @@ define imp_verify(es, out) -> bad;
                 bad <> [[% id, 'requires ' <> (r sys_>< '') <> ' missing' %]] -> bad;
             endunless;
         endfor;
+        unless imp_e_infl(e) == [] then
+            unless infl then imp_inflections() -> infl endunless;
+            for r in imp_e_infl(e) do
+                unless member(consword(r sys_>< ''), infl(id) or []) then
+                    bad <> [[% id, 'inflection ' <> (r sys_>< '') <> ' missing' %]]
+                        -> bad;
+                endunless;
+            endfor;
+        endunless;
     endfor;
 enddefine;
 
@@ -1356,6 +1397,7 @@ define imp_default_out() -> p;
         <> (if     imp_source == "kanjidic"  then 'kanji'
             elseif imp_source == "cmudict"   then 'sounds'
             elseif imp_source == "frequency" then 'frequency'
+            elseif imp_source == "agid"      then 'inflections'
             else   'words' endif)
         <> '.pl' -> p;
 enddefine;
@@ -1363,7 +1405,7 @@ enddefine;
 ;;; Defined further down; declared so the compiler has nothing to say,
 ;;; and a notice that does appear is a real one.
 vars procedure (imp_gap_run, imp_en_forms, imp_frequency, imp_cmudict,
-                imp_unexercised, imp_scale);
+                imp_unexercised, imp_scale, imp_agid, imp_en_counted);
 
 define imp_main();
     lvars es = [], unresolved = [], picks = [], srcname, out, dev, bad, b;
@@ -1453,7 +1495,9 @@ define imp_main();
         imp_jmdict(imp_file, picks, imp_load_pick_reqs()) -> (es, unresolved);
     elseif imp_source == "frequency" then
         'FrequencyWords' -> srcname;
-        lvars fwant = imp_en_forms();
+        ;;; Every spelling coverage should count: the item's own forms and
+        ;;; the inflections `--source agid` credited to it.
+        lvars fwant = imp_en_counted();
         if fwant == [] then
             mishap(imp_level, 1, 'import: no items with a latin form at that '
                                  <> 'level (frequency enriches items the '
@@ -1478,9 +1522,15 @@ define imp_main();
         endif;
         imp_cmudict(imp_file, want) -> (es, unresolved);
         imp_unexercised(es);
+    elseif imp_source == "agid" then
+        'AGID' -> srcname;
+        unless imp_lang == "en" then
+            mishap(imp_lang, 1, 'import: agid is English inflections')
+        endunless;
+        imp_agid(imp_file) -> (es, unresolved);
     else
         mishap(imp_source, 1, 'import: unknown source '
-                              <> '(kanjidic, jmdict, cmudict, frequency)')
+                              <> '(kanjidic, jmdict, cmudict, frequency, agid)')
     endif;
 
     printf('%p: %p entries from %p\n', [% imp_source, length(es), imp_upstream %]);
@@ -1742,6 +1792,162 @@ define imp_en_forms() -> ws;
     endfor;
 enddefine;
 
+;;; The inflections the loaded graph credits, as a property from item to
+;;; a list of words.  Read from inflection/2, which only `--source agid`
+;;; writes.
+define imp_inflections() -> p;
+    lvars p = newproperty([], 2048, false, "perm"), t, id, w;
+    for t in lp_ask("inflections", 0) do
+        prolog_deref(prolog_arg(1, t)) -> id;
+        consword(prolog_deref(prolog_arg(2, t)) sys_>< '') -> w;
+        unless member(w, p(id) or []) then (p(id) or []) <> [^w] -> p(id) endunless;
+    endfor;
+enddefine;
+
+;;; What the frequency import counts for an item: its own forms, as
+;;; imp_en_forms gives them, then each inflection credited to it, marked
+;;; with a third element so it adds to the count and never sets the rank.
+define imp_en_counted() -> ws;
+    lvars ws = imp_en_forms(), infl = imp_inflections(), i, w, extra = [];
+    for i in lp_items do
+        nextunless(lp_ilang(i) == imp_lang and lp_ilevel(i) == imp_level);
+        for w in infl(i) or [] do
+            extra <> [[% i, w sys_>< '', "inflection" %]] -> extra;
+        endfor;
+    endfor;
+    ws <> extra -> ws;
+enddefine;
+
+;;; ---------------------------------------------------------------- AGID
+;;; Inflected forms of the words the graph teaches: `said` for `say`,
+;;; `children` for `child`, `went` for `go`.  The graph teaches lemmas,
+;;; and the 95% reading line it borrows (Nation) is measured over word
+;;; families, which count a word's inflections with it.  Counting lemmas
+;;; alone held learners to a harder line than the one it cites, and left
+;;; `said` and `went` in the gap report as words nobody had taught.
+;;;
+;;; Enrichment, like cmudict and frequency: it declares no item and adds
+;;; no form/3.  inflection/2 is read by the frequency import (an
+;;; inflection's count is summed into its word's) and by --gap (held).
+;;; It is not a spelling of the item: no question asks for `said` as the
+;;; answer to `say`.
+;;;
+;;; The source is AGID's infl.txt, one line per word and part of speech:
+;;;     say V: said | saying | says, saith 2
+;;;     life N: lives
+;;; A form is taken only when AGID is sure of it:
+;;;   - verbs and nouns; adjectives are left out, because `live A` gives
+;;;     `liver` and `go A` gives `goer`;
+;;;   - not a part of speech AGID marks `?` (not in its POS database);
+;;;   - variant level 0, no tag (~ < ! ?), and no {explanation}, so
+;;;     `saith 2`, `could {be_able}` and `canned {preserve}` are out;
+;;;   - lower-case letters only.
+;;; And the graph has the last word on collisions:
+;;;   - a form that is itself a word the graph teaches stays that word's
+;;;     (`left` is not credited to `leave` when `left` is taught);
+;;;   - a form two taught words both claim is credited to neither
+;;;     (`lives`, from `life` and from `live`) and is listed.
+;;; Claims are worked out over every level, so a level's file does not
+;;; depend on which levels were imported first.
+define imp_agid_entries(line) -> (base, pos, forms);
+    lvars line, toks = imp_split(line), t, cur = false, qual = false,
+          base = false, pos = false, forms = [], comma, c, ok;
+    returnif(length(toks) < 3);
+    hd(toks) -> base; hd(tl(toks)) -> pos;
+    define lconstant flush();
+        if cur and not(qual) then
+            true -> ok;
+            for c in_string cur do
+                unless c >= `a` and c <= `z` then false -> ok endunless
+            endfor;
+            if ok and cur /= base then forms <> [^cur] -> forms endif;
+        endif;
+        false -> cur; false -> qual;
+    enddefine;
+    for t in tl(tl(toks)) do
+        if t = '|' then flush(); nextloop endif;
+        false -> comma;
+        if length(t) > 1 and t(length(t)) == `,` then
+            true -> comma; substring(1, length(t) - 1, t) -> t;
+        endif;
+        if cur and ((t(1) >= `0` and t(1) <= `9`) or t(1) == `{`) then
+            true -> qual;
+        else
+            flush(); t -> cur;
+        endif;
+        if comma then flush() endif;
+    endfor;
+    flush();
+enddefine;
+
+define imp_agid(path) -> (es, unresolved);
+    lvars path, es = [], unresolved = [], i, p, t, w, f, n = 0,
+          bases  = newproperty([], 4096, false, "perm"),
+          found  = newproperty([], 4096, false, "perm"),
+          claims = newproperty([], 8192, false, "perm"),
+          gw = imp_graph_words(), forms, shared = [], taught = 0, nlines = 0;
+    for i in lp_items do
+        nextunless(lp_ilang(i) == "en" and lp_kind(i) == "word");
+        for p in lp_forms(i) do
+            nextunless(hd(p) == "latin");
+            uppertolower(hd(tl(p)) sys_>< '') -> t;
+            nextif(locchar(`\s`, 1, t));
+            consword(t) -> w;
+            unless member(i, bases(w) or []) then
+                (bases(w) or []) <> [^i] -> bases(w)
+            endunless;
+        endfor;
+    endfor;
+    imp_lines(path, procedure(line);
+        lvars line, base, pos, fs, items, it, fw;
+        nlines fi_+ 1 -> nlines;
+        imp_agid_entries(line) -> (base, pos, fs);
+        returnunless(base);
+        returnunless(pos = 'V:' or pos = 'N:');
+        returnunless(uppertolower(base) = base);
+        bases(consword(base)) -> items;
+        returnunless(items);
+        for f in fs do
+            consword(f) -> fw;
+            for it in items do
+                unless member(fw, found(it) or []) then
+                    (found(it) or []) <> [^fw] -> found(it)
+                endunless;
+                unless member(it, claims(fw) or []) then
+                    (claims(fw) or []) <> [^it] -> claims(fw)
+                endunless;
+            endfor;
+        endfor;
+    endprocedure);
+    for i in lp_items do
+        nextunless(lp_ilang(i) == "en" and lp_kind(i) == "word"
+                   and lp_ilevel(i) == imp_level);
+        [] -> forms;
+        for w in found(i) or [] do
+            if gw(w) then
+                taught fi_+ 1 -> taught;
+            elseif length(claims(w)) > 1 then
+                unless member(w, shared) then shared <> [^w] -> shared endunless;
+            else
+                forms <> [% w sys_>< '' %] -> forms;
+            endif;
+        endfor;
+        unless forms == [] then
+            es <> [% imp_entry_infl(i, forms) %] -> es;
+            n fi_+ length(forms) -> n;
+        endunless;
+    endfor;
+    printf('agid: %p inflections for %p words at %p\n',
+           [% n, length(es), imp_level %]);
+    printf('agid: %p forms left to the taught word they spell\n', [^taught]);
+    unless shared == [] then
+        printf('agid: %p forms two taught words share, credited to neither:\n',
+               [% length(shared) %]);
+        for w in shared do printf('  left out: %p (%p)\n', [% w, claims(w) %]) endfor;
+    endunless;
+    'AGID 2016.01.19 (' <> (nlines sys_>< ' lines)') -> imp_upstream;
+enddefine;
+
 ;;; Which pre-school contrasts nothing at this level exercises.  This is
 ;;; curation feedback and not an error: it says what the word list is
 ;;; missing, which is the question a curator filling a level actually has.
@@ -1822,11 +2028,53 @@ enddefine;
 ;;; reported unresolved rather than given a zero -- absent from the top
 ;;; fifty thousand is a fact about the corpus and not a frequency of
 ;;; nought.
+;;;
+;;; CONTRACTION HALVES COUNT FOR THE WORD THEY CAME FROM.  The tokeniser
+;;; splits `don't` into `don` + `'t` (see imp_gap_shard below), and those
+;;; halves are 6.39% of the English corpus.  While they counted for
+;;; nothing, the most any vocabulary could cover was 93.6%, and
+;;; coverage(reading, 0.95) at B1 could not be passed by anyone.  A
+;;; student who knows `do` and `not` reads `don't`, so `don` is a token
+;;; of `do` and `'t` a token of `not`, and each half is summed into its
+;;; word's count as one more spelling of it.  The denominator is
+;;; untouched: nothing is dropped, the tokens are credited to the word
+;;; that answers for them, and only once that word is taught.
+;;;
+;;; Two halves are ambiguous and are given to one word each.  `'s` is
+;;; is, has, us (let's) and the possessive; it goes to `is`, the
+;;; commonest.  `'d` is would and had; it goes to `would`.  `ain` has no
+;;; word to go to and still counts for nothing.
+;;;
+;;; The halves never set an item's rank: a rank is where the item's own
+;;; spelling first appears in the list, and `'s` at rank 8 would put
+;;; `is` above where `is` stands.
+lconstant SHARD_OF = [%
+    [% consword('\'t'),  "not" %],  [% consword('\'s'),  "is" %],
+    [% consword('\'m'),  "am" %],   [% consword('\'re'), "are" %],
+    [% consword('\'ll'), "will" %], [% consword('\'ve'), "have" %],
+    [% consword('\'d'),  "would" %],
+    [don do], [doesn does], [didn did], [isn is], [wasn was],
+    [aren are], [weren were], [couldn could], [wouldn would],
+    [shouldn should], [hasn has], [hadn had], [haven have],
+    [mustn must], [needn need] %];
+
+;;; The word a contraction half counts for, or false.
+define imp_shard_base(word) -> base;
+    lvars word, base = false, w, p;
+    returnunless(imp_lang == "en");
+    consword(uppertolower(word sys_>< '')) -> w;
+    for p in SHARD_OF do
+        if hd(p) == w then hd(tl(p)) -> base; return endif;
+    endfor;
+enddefine;
+
 define imp_frequency(path, want) -> (es, unresolved);
     lvars path, want, es = [], unresolved = [], pair, id, w, word,
           wanted = newproperty([], 512, false, "perm"),
           count  = newproperty([], 512, false, "perm"),
           place  = newproperty([], 512, false, "perm"),
+          halves = newproperty([], 32, false, "perm"),
+          seen   = newproperty([], 32, false, "perm"),
           nlines = 0, total = 0;
 
     ;;; Keyed by WORD and not by string: a property compares keys with ==
@@ -1852,6 +2100,14 @@ define imp_frequency(path, want) -> (es, unresolved);
         total fi_+ n -> total;
         substring(1, k fi_- 1, line) -> word;
         consword(word) -> word;
+        ;;; A contraction half, summed under the word it came from when
+        ;;; that word is wanted.  See SHARD_OF.
+        lvars base = imp_shard_base(word);
+        if base and wanted(base) and not(seen(word)) then
+            true -> seen(word);
+            (halves(base) or 0) fi_+ n -> halves(base);
+            return;
+        endif;
         returnunless(wanted(word));
         returnif(count(word));              ;;; the first, which is the highest
         n -> count(word);
@@ -1869,9 +2125,17 @@ define imp_frequency(path, want) -> (es, unresolved);
     for pair in want do
         hd(pair) -> id; hd(tl(pair)) -> w;
         consword(uppertolower(w sys_>< '')) -> word;
+        ;;; An inflection (imp_en_counted puts them last) adds its count
+        ;;; to a word whose own spelling is in the list, and never sets
+        ;;; the rank: `said` is not where `say` stands.
+        if length(pair) > 2 then
+            nextunless(count(word) and sum(id));
+            sum(id) + count(word) + (halves(word) or 0) -> sum(id);
+            nextloop;
+        endif;
         unless member(id, ids) then ids <> [^id] -> ids endunless;
         nextunless(count(word));
-        (sum(id) or 0) + count(word) -> sum(id);
+        (sum(id) or 0) + count(word) + (halves(word) or 0) -> sum(id);
         unless best(id) and best(id) <= place(word) then
             place(word) -> best(id);
         endunless;
@@ -2080,22 +2344,29 @@ enddefine;
 
 ;;; One pass.  Same reading discipline as imp_frequency: every line
 ;;; counts toward the total, because the denominator is the corpus.
-;;; The missing list keeps arrival order, which IS frequency order --
-;;; the upstream file is sorted, and imp_frequency already relies on it
-;;; ("the first, which is the highest").
 ;;;
-;;; Shards are counted apart and reported under the table.  They stay in
-;;; `total`, because the denominator is the corpus whatever the corpus
-;;; happens to contain -- dropping them would raise every coverage
-;;; figure by five points for free, which is the one thing a coverage
-;;; denominator must never do.
+;;; A contraction half counts as its word does (SHARD_OF): as held when
+;;; the graph teaches that word, and otherwise added to that word's row
+;;; in the queue, since teaching the word buys the half too.  So the
+;;; queue is ordered by count after the halves are added, and capped
+;;; after that: `will` is worth its own 0.27% and `'ll` besides.  A half
+;;; with no word (`ain`) is counted apart and reported under the table.
+;;; Nothing leaves `total`: dropping the halves would raise every
+;;; coverage figure for free, which a coverage denominator must never do.
 define imp_gap_scan(path, topn)
         -> (nlines, total, held, nheld, missing, shard, shards);
     lvars path, topn, nlines = 0, total = 0, held = 0, nheld = 0,
-          nmiss = 0, missing = [], shard = 0, shards = [],
-          gw = imp_graph_words();
+          missing = [], shard = 0, shards = [], m, x,
+          extra = newproperty([], 32, false, "perm"),
+          gw = imp_graph_words(), gi = newproperty([], 2048, false, "perm");
+    ;;; An inflection the graph credits (inflection/2) is held, as the
+    ;;; frequency import counts it.
+    lvars inf = imp_inflections(), it, iw;
+    for it in lp_items do
+        for iw in inf(it) or [] do it -> gi(iw) endfor;
+    endfor;
     imp_lines(path, procedure(line);
-        lvars line, k, n, word, w;
+        lvars line, k, n, word, w, base;
         imp_trim(line) -> line;
         returnif(line = '');
         locchar(`\s`, 1, line) -> k;
@@ -2107,16 +2378,36 @@ define imp_gap_scan(path, topn)
         substring(1, k - 1, line) -> word;
         consword(if imp_lang == "en" then uppertolower(word)
                  else word endif) -> w;
-        if gw(w) then
+        if gw(w) or gi(w) then
             held + n -> held; nheld + 1 -> nheld;
         elseif imp_gap_shard(word) then
-            shard + n -> shard;
-            shards <> [{% nlines, word, n %}] -> shards;
-        elseif nmiss < topn and imp_gap_wordish(word) then
-            missing <> [{% nlines, word, n %}] -> missing;
-            nmiss + 1 -> nmiss;
+            imp_shard_base(word) -> base;
+            if base and (gw(base) or gi(base)) then
+                held + n -> held;
+            elseif base then
+                (extra(base) or 0) + n -> extra(base);
+            else
+                shard + n -> shard;
+                {% nlines, word, n %} :: shards -> shards;
+            endif;
+        elseif imp_gap_wordish(word) then
+            {% nlines, word, n %} :: missing -> missing;
         endif;
     endprocedure);
+    rev(shards) -> shards;
+    ;;; Arrival order is frequency order; the halves can reorder it.
+    ;;; syssort is a merge sort and keeps arrival order among equals.
+    for m in missing do
+        if (extra(consword(uppertolower(m(2) sys_>< ''))) ->> x) then
+            m(3) + x -> m(3)
+        endif;
+    endfor;
+    syssort(rev(missing), procedure(a, b); a(3) >= b(3) endprocedure)
+        -> missing;
+    if length(missing) > topn then
+        [% for m in missing do quitif(topn == 0); m; topn - 1 -> topn endfor %]
+            -> missing
+    endif;
 enddefine;
 
 ;;; Basis points, printed as a percentage.  Integer arithmetic throughout
@@ -2147,7 +2438,8 @@ define imp_gap_infl(word, gw) -> id;
         nextunless(substring(length(w) - length(suf) + 1, length(suf), w) = suf);
         substring(1, length(w) - length(suf), w) -> base;
         if gw(consword(base)) then gw(consword(base)) -> id; return endif;
-        if (suf = 'ing' or suf = 'ed' or suf = 'es')
+        ;;; Not below three letters: `thing` less `ing` plus e is `the`.
+        if (suf = 'ing' or suf = 'ed' or suf = 'es') and length(base) >= 3
         and gw(consword(base <> 'e')) then
             gw(consword(base <> 'e')) -> id; return;
         endif;
@@ -2203,7 +2495,8 @@ define imp_gap_run(path, topn);
         false -> note;
         if imp_lang == "en" then
             ;;; No shard branch here: imp_gap_scan takes them out before
-            ;;; the queue, so a row that reaches this point is a word.
+            ;;; the queue (adding them to their word's row), so a row that
+            ;;; reaches this point is a word.
             imp_gap_infl(m(2), gw) -> id;
             if id then 'may be a form of ' <> (id sys_>< '') -> note endif;
         elseif imp_lang == "ja" then
@@ -2218,8 +2511,10 @@ define imp_gap_run(path, topn);
         printf('  %p tokeniser shards, %p of the corpus --',
                [% length(shards), imp_pct(shard, total) %]);
         for m in shards do printf(' %p', [% m(2) %]) endfor;
-        printf('\n  the tokeniser split a contraction and these are the\n');
-        printf('  halves.  Counted in the denominator, never curatable.\n');
+        printf('\n  the tokeniser split a contraction and these halves have\n');
+        printf('  no word to count for.  In the denominator, never curatable.\n');
+        printf('  The other halves count for their word (\'ll for will)\n');
+        printf('  and are in its row above, or held when it is taught.\n');
         printf('  A clipped word (\'em, \'cause) is NOT one of these and\n');
         printf('  stays in the queue -- that is a curation question.\n');
     endunless;

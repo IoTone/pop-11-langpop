@@ -600,7 +600,7 @@ outside that list is allowed in.
 | `graph/en/a2.pl` | the same for A2, whose count is measured over both, plus 4 grammar patterns | 550 words, 4 patterns |
 | `graph/en/b1.pl` | the same for B1, measured over all three | 1,608 words |
 | `graph/resources.pl` | the catalogue: URLs and check dates, never content | 9 |
-| `graph/*/generated/*.pl` | content imported from reference sources; a build product, never committed | 8,392 items (ja): 2,230 kanji and 6,162 words; for English, facts only: 1,103 pronunciations, 1,069 frequencies |
+| `graph/*/generated/*.pl` | content imported from reference sources; a build product, never committed | 8,392 items (ja): 2,230 kanji and 6,162 words; for English, facts only: pronunciations, inflections and frequencies |
 | `viewer/page.html` | the curator's view of all of it, filled by `dump.p` | — |
 
 1,342 committed items, 9,741 once the imported content is built; 12 ladder
@@ -1478,6 +1478,27 @@ corpus(opensubtitles_en, 50000, 725119374).
 Dividing by our own vocabulary would give a figure that only ever goes up
 and would read as progress rather than as coverage.
 
+**A word counts with its inflections.** Nation's 95% is measured over word
+families, which count *said* and *says* with *say*, and the graph teaches
+lemmas. So `import --source agid` reads the inflected forms of every taught
+word from AGID (the Automatically Generated Inflection Database, fetched
+and checksummed, never committed) and writes `inflection/2`:
+
+```prolog
+inflection(e_say, 'said').
+inflection(e_child, 'children').
+```
+
+The frequency import adds each inflection's count to its word's, so it
+must run after `agid` at each level. An inflection is not a form: nothing
+asks for *said* as the answer to *say*. Only forms AGID is sure of are
+taken (verbs and nouns, variant level 0, no tag, no explanation), a form
+that is itself a taught word stays that word's (*left*), and a form two
+taught words claim is credited to neither (*lives*, from *life* and
+*live*). Contraction halves count the same way: `don` for *do*, `'ll` for
+*will* (see `SHARD_OF` in import.p). Together they took English reading
+coverage from 60% to 73% with no word added.
+
 The scale is named in every fact — `opensubtitles_en`, not `frequency` —
 because OpenSubtitles is **dialogue**. Its frequency profile is a good
 basis for `coverage(listening, _)` and a proxy for `coverage(reading, _)`,
@@ -1523,7 +1544,7 @@ gap: 13.57% of the corpus
   3      3.14%   24.42%    the
 
 not in the queue, because there is nothing to teach:
-  23 tokeniser shards, 6.39% of the corpus -- 's 't 'm don 're 'll ...
+  1 tokeniser shards, 0.02% of the corpus -- ain
 ```
 
 Each row is annotated with what a curator needs in order to judge it.
@@ -1531,10 +1552,13 @@ English rows say when a token is probably an inflection of a word already
 taught (`drinking` → *may be a form of e_drink*); Japanese rows carry the
 price tag (`大丈夫` — *needs 2 kanji not in the graph*).
 
-Contraction halves are taken out of the queue and counted under the table,
-because *don't* tokenised into `don` and `'t` is two things nobody can
-teach and they would otherwise hold the top of the report for ever. The
-rule is two closed lists rather than "has an apostrophe": the broader rule
+Contraction halves are not rows of their own: *don't* tokenised into `don`
+and `'t` is two things nobody can teach. Each counts for the word it came
+from (`don` for *do*, `'ll` for *will*): as held when that word is taught,
+and otherwise inside that word's row, which is ranked with it. The
+frequency import credits them the same way, so coverage counts them once
+the word is known. Only `ain` has no word and is listed under the table.
+The rule is two closed lists rather than "has an apostrophe": the broader rule
 caught `'em`, `'cause` and `'bout`, which are real spoken words at a rank a
 curator should see.
 

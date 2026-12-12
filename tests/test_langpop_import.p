@@ -607,17 +607,62 @@ check_true('and nothing is a shard in Japanese',
            procedure(); dlocal imp_lang = "ja"; not(imp_gap_shard('don')) endprocedure());
 
 lp_write_file(FIX <> 'freq-shard-tmp.txt',
-    '\'s 40\nwater 30\ndidn 20\nzorp 10\n');
+    '\'s 40\nwater 30\nmustn 20\nzorp 10\nain 8\nmust 5\n');
 procedure();
     dlocal imp_lang = "en";
     imp_gap_scan(FIX <> 'freq-shard-tmp.txt', 10)
         -> (gnl, gtot, gheld, gnheld, gmiss, gshard, gshards);
 endprocedure();
-check('both shards are counted apart', length(gshards), 2);
-check('and their tokens summed', gshard, 60);
-check('the denominator is untouched by the split', gtot, 100);
-check('so the queue holds only the word', length(gmiss), 1);
-check('which is the one that is not half of something', gmiss(1)(2), 'zorp');
+;;; A half counts for its word: `'s` for `is`, which A1 teaches, so it
+;;; is held; `mustn` for `must`, which nothing teaches yet, so it joins
+;;; the row for `must`.  Only `ain`, with no word to count for, is apart.
+;;; (Not `did`: that is an inflection of `do` once AGID is imported.)
+check('a half whose word is taught is held', gheld, 70);
+check('but adds no word to the count of words', gnheld, 1);
+check('only the half with no word is counted apart', length(gshards), 1);
+check('which is ain', gshards(1)(2), 'ain');
+check('and its tokens', gshard, 8);
+check('the denominator is untouched by any of it', gtot, 113);
+check('the queue holds the words', length(gmiss), 2);
+check('must, worth its own 5 and mustn\'s 20, comes first', gmiss(1)(2), 'must');
+check('with both counted', gmiss(1)(3), 25);
+check('and keeps its own rank', gmiss(1)(1), 6);
+check('zorp after it', gmiss(2)(2), 'zorp');
+check('the word a half counts for',
+      procedure(); dlocal imp_lang = "en"; imp_shard_base('\'ll') endprocedure(),
+      "will");
+check_true('and ain counts for none',
+           procedure(); dlocal imp_lang = "en"; not(imp_shard_base('ain')) endprocedure());
+check_true('every named half but ain has a word',
+           procedure();
+               lvars t;
+               dlocal imp_lang = "en";
+               for t in ['\'s' '\'t' '\'m' '\'re' '\'ll' '\'ve' '\'d'
+                         'doesn' 'didn' 'isn' 'wasn' 'aren' 'weren' 'couldn'
+                         'wouldn' 'shouldn' 'hasn' 'hadn' 'haven' 'mustn'
+                         'needn' 'don'] do
+                   unless imp_gap_shard(t) and imp_shard_base(t) then
+                       return(false)
+                   endunless;
+               endfor;
+               true
+           endprocedure());
+
+lvars fes, funres;
+
+;;; The import credits a half to its word too, so coverage counts
+;;; `'ll` once `will` is known -- without moving the word's rank.
+procedure();
+    dlocal imp_lang = "en";
+    lp_write_file(FIX <> 'freq-half-tmp.txt', '\'ll 50\nwill 20\nzorp 10\n');
+    imp_frequency(FIX <> 'freq-half-tmp.txt', [[e_zq 'will']]) -> (fes, funres);
+    sysdelete(FIX <> 'freq-half-tmp.txt').erase;
+endprocedure();
+check('a word and its half make one entry', length(fes), 1);
+check('their counts summed',
+      hd(tl(tl(hd(imp_e_ranks(hd(fes)))))), 70);
+check('at the word\'s own rank, not the half\'s',
+      hd(tl(hd(imp_e_ranks(hd(fes))))), 2);
 sysdelete(FIX <> 'freq-shard-tmp.txt').erase;
 
 ;;; One item, several spellings, one frequency.
@@ -626,7 +671,6 @@ sysdelete(FIX <> 'freq-shard-tmp.txt').erase;
 ;;; take lp_form_of -- the FIRST latin form -- so an item carrying all
 ;;; four would have collected the count of one and dropped the rest.
 ;;; Coverage counts tokens on the page, and all four are on the page.
-lvars fes, funres;
 procedure();
     dlocal imp_lang = "en";
     ;;; `want` is a parameter, so the sum can be checked without
@@ -666,6 +710,44 @@ procedure();
 endprocedure();
 check('no form in the list means no entry', length(fes), 0);
 check('and the item is reported once, not per form', length(funres), 1);
+
+;;; AGID lines: what is taken and what is left.
+lvars ab, apos, aforms;
+imp_agid_entries('say V: said | saying | says, saith 2') -> (ab, apos, aforms);
+check('the base word', ab, 'say');
+check('and its part of speech', apos, 'V:');
+check('a variant level marks a form as doubtful, so saith is out',
+      aforms, ['said' 'saying' 'says']);
+imp_agid_entries('can V: could {be_able}, canned {preserve} | canning | can {be_able}, canst 2 {be_able}, cans {preserve}')
+    -> (ab, apos, aforms);
+check('a form with an explanation is out, and the base itself is not a form',
+      aforms, ['canning']);
+imp_agid_entries('man V: manned, maned!< 1 | manning | mans') -> (ab, apos, aforms);
+check('a tagged form is out', aforms, ['manned' 'manning' 'mans']);
+imp_agid_entries('be V: was, wast 2 | were | been | being | am | are, art 2 | is | are')
+    -> (ab, apos, aforms);
+check('be keeps its plain forms', aforms,
+      ['was' 'were' 'been' 'being' 'am' 'are' 'is' 'are']);
+check('the thing guess needs three letters before the e',
+      procedure(); dlocal imp_lang = "en"; imp_gap_infl('thing', gw) endprocedure(),
+      false);
+
+;;; The frequency import adds an inflection to its word's count, and
+;;; never takes its rank, and never counts one for a word whose own
+;;; spelling is not in the list.
+procedure();
+    dlocal imp_lang = "en";
+    lp_write_file(FIX <> 'freq-infl-tmp.txt', 'said 50\nsay 20\nwent 9\n');
+    imp_frequency(FIX <> 'freq-infl-tmp.txt',
+                  [[e_zq 'say'] [e_zz 'go'] [e_zq 'said' inflection]
+                   [e_zz 'went' inflection]]) -> (fes, funres);
+    sysdelete(FIX <> 'freq-infl-tmp.txt').erase;
+endprocedure();
+check('only the word whose own spelling is listed has an entry', length(fes), 1);
+check('its inflection summed in', hd(tl(tl(hd(imp_e_ranks(hd(fes)))))), 70);
+check('at its own rank', hd(tl(hd(imp_e_ranks(hd(fes))))), 2);
+check('and the other is unresolved, its inflection notwithstanding',
+      length(funres), 1);
 
 ;;; Percentages are integer arithmetic, printed for a column.
 check('a round share prints round', imp_pct(50, 200), '25.00%');
