@@ -1834,6 +1834,13 @@ and `:chart`, `:sheet`, `:zine` inside a session. Everything is A4 SVG —
 `width="210mm" height="297mm"` with a viewBox in tenths of a millimetre —
 so a browser's print comes out on real paper rather than on a 96dpi guess.
 
+Every sheet and the back of the booklet carry `Copyright © 2026 IoTone,
+Inc.`: a printed page leaves the site's footer behind, so it carries the
+notice itself. When `server.p` draws them (`sheet_served`), the line about
+where a page was made drops "on this machine", which is true in the
+terminal and not on a server; the booklet says the answers are the ones
+kept with the student's account instead.
+
 ### The charts are generated from the graph
 
 A kana chart downloaded from somewhere is a picture of somebody else's

@@ -26,6 +26,7 @@ lconstant HERE = sys_fname_path(popfilename);
 pop11_compile(HERE <> 'langpop.p');
 pop11_compile(HERE <> 'card.p');        ;;; langpop/card.render
 pop11_compile(HERE <> 'sheet.p');       ;;; langpop/sheet.render
+true -> sheet_served;                   ;;; the student's answers are here, not on their machine
 pop11_compile(HERE <> 'audio.p');       ;;; langpop/audio.say
 
 lp_need_lib("jsonrpc", "jsonrpc_listen");

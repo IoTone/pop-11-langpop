@@ -378,6 +378,21 @@ check_true('it is a landscape A4 svg',
 check_true('with a viewBox in the same units',
            issubstring('viewBox="0 0 5940 4200"', zs) /== false);
 
+;;; A printed page leaves the site's footer behind, so it carries the
+;;; notice itself.
+check_true('the zine carries the copyright',
+           issubstring('Copyright © 2026 IoTone, Inc.', zs) /== false);
+check_true('drawn in the terminal it says this machine',
+           issubstring(hd(zine_wrap(zine_say("privacy"), 38)), zs) /== false);
+true -> sheet_served;
+lvars zss = zine_svg('Tester');
+check_true('drawn by the server it does not',
+           issubstring(hd(zine_wrap(zine_say("served"), 38)), zss) /== false
+           and issubstring(hd(zine_wrap(zine_say("privacy"), 38)), zss) == false);
+false -> sheet_served;
+check_true('and so does a chart',
+           issubstring('Copyright © 2026 IoTone, Inc.', sheet_chart("hiragana")) /== false);
+
 ;;; Everything stays on the sheet.  The first draft of the cover put
 ;;; がんばって at 290 units a glyph, which is 1450 across a 1485 panel,
 ;;; and it broke out of the frame.

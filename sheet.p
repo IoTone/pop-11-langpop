@@ -113,6 +113,16 @@ lconstant VOWELS = [a i u e o];
 vars sheet_out = false, sheet_style = "hiragana", sheet_user = false,
      sheet_lang = "ja";
 
+;;; Printed on every sheet and on the back of the zine.  A page that
+;;; leaves the screen leaves the site's footer behind, so it carries the
+;;; notice itself.
+lconstant SHEET_COPYRIGHT = 'Copyright © 2026 IoTone, Inc.';
+
+;;; True when the pages are drawn for someone else, by server.p.  The
+;;; line about where a page was made says "this machine" for the
+;;; terminal, which is true there and not on a server.
+vars sheet_served = false;
+
 ;;; ------------------------------------------------------------ escaping
 ;;; The same five characters card.p escapes, and for the same reason: a
 ;;; gloss is human-written and a provenance term is printed by
@@ -168,7 +178,11 @@ define sheet_foot(note) -> out;
     ;;; Wrapped.  A footer is one line until somebody writes a long one,
     ;;; and then it is one line that runs off the right-hand edge --
     ;;; which it did, the moment the modifier strip needed explaining.
-    for l in zine_wrap(note, 118) do
+    ;;; 92 columns and not the full 118, so the first line stops short
+    ;;; of the copyright at its right-hand end.
+    out <> sheet_text(PAGE_W - PAGE_M, y, 28, '#8a8275', 'end',
+                      SHEET_COPYRIGHT) -> out;
+    for l in zine_wrap(note, 92) do
         out <> sheet_text(PAGE_M, y, 28, '#8a8275', 'start', l) -> out;
         y + 38 -> y;
     endfor;
@@ -506,7 +520,11 @@ define sheet_day_svg(display, rows, plan) -> svg;
     endif;
 
     svg <> sheet_foot('+ right   ~ near miss   ? did not know   x wrong.  '
-                      <> 'Drawn from your own answers, on this machine.') -> svg;
+                      <> if sheet_served then
+                             'Drawn from your own answers.'
+                         else
+                             'Drawn from your own answers, on this machine.'
+                         endif) -> svg;
 enddefine;
 
 
@@ -688,6 +706,10 @@ lconstant ZINE_WORDS = [
     {legend2    '? did not know · x wrong' '? わからない · x 間違い'}
     {privacy    'Drawn from your own answers, on this machine. Nothing here was downloaded and nothing was sent anywhere.'
                 'あなたの答えから、このパソコンの中だけで作りました。ダウンロードも送信もしていません。'}
+    ;;; The same line when the server draws the booklet: the answers are
+    ;;; on the server, so "on this machine" would be wrong.
+    {served     'Drawn from your own answers, kept with your account. Nothing in it came from anywhere else.'
+                'あなたのアカウントにある答えから作りました。ほかから取ってきたものはありません。'}
     {cut        'cut along here'       'ここを切る'}
 ];
 
@@ -1157,8 +1179,12 @@ define zine_back() -> out;
         <> sheet_text(ZPAD, y + 165, Z_SMALL, '#6b6457', 'start',
                       zine_say("legend2"))
         -> out;
-    out <> zine_para(1620, Z_TINY, '#8a8275', zine_say("privacy"), 38)
+    out <> zine_para(1620, Z_TINY, '#8a8275',
+                     zine_say(if sheet_served then "served"
+                              else "privacy" endif), 38)
         <> sheet_text(ZPAD, PH - 150, Z_TINY, '#b9b2a4', 'start', 'langpop')
+        <> sheet_text(PW - ZPAD, PH - 150, Z_TINY, '#b9b2a4', 'end',
+                      SHEET_COPYRIGHT)
         <> zine_num(8) -> out;
 enddefine;
 

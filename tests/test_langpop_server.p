@@ -850,6 +850,11 @@ check('297mm across', zn('width_mm'), 297);
 check('and 210 down', zn('height_mm'), 210);
 check_true('the path is on the server, not the bytes',
            issubstring('.svg', zn('path')) /== false);
+vars zsvg = lp_read_file(zn('path'));
+check_true('it carries the copyright',
+           issubstring('Copyright © 2026 IoTone, Inc.', zsvg) /== false);
+check_true('and does not say it was made on the reader\'s machine',
+           issubstring(hd(zine_wrap(zine_say("privacy"), 38)), zsvg) == false);
 
 ;;; ------------------------------------------------ later, oops, aids
 ;;; The two halves of one admission: `later` before answering, `oops`
