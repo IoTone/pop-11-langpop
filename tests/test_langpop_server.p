@@ -1012,6 +1012,17 @@ result('langpop/goal', jsonrpc_obj([% 'session_id', osid, 'goal', 'everyday' %])
 check('the old name still lands, as conversation', go2('goal'), 'conversation');
 result('langpop/status', jsonrpc_obj([% 'session_id', osid %])) -> gst;
 check_true('a talker has reading set aside', length(gst('outside_goal')) >= 1);
+check('each set aside has its plain name',
+      length(gst('outside_goal_says')), length(gst('outside_goal')));
+define lconstant all_plain(says, names);
+    lvars says, names, i;
+    for i from 1 to datalength(says) do
+        if locchar(`_`, 1, says(i)) or says(i) = names(i) then return(false) endif
+    endfor;
+    true
+enddefine;
+check_true('and the plain names are not the internal ones',
+           all_plain(gst('outside_goal_says'), gst('outside_goal')));
 result('langpop/goal', jsonrpc_obj([% 'session_id', osid, 'goal', 'reading' %])).erase;
 result('langpop/status', jsonrpc_obj([% 'session_id', osid %])) -> gst;
 check_true('a reader has something set aside', length(gst('outside_goal')) >= 1);

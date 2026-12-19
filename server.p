@@ -1450,6 +1450,8 @@ define lp_m_status(msg) -> res;
                    'goal', lp_jkey(lp_goal()),
                    'goal_assumed', not(lp_goal_set_for()),
                    'outside_goal', lp_vec([% lvars q; for q in lp_goal_aside() do q endfor %]),
+                   ;;; the same, in the words a learner reads, in order
+                   'outside_goal_says', lp_vec([% lvars q; for q in lp_goal_aside() do lp_crit_plain(q) endfor %]),
                    ;;; the trip's own list, which holds no rung: null
                    ;;; unless the goal is travel
                    'phrases', if lp_goal() == "travel" then

@@ -586,9 +586,14 @@ define show_status();
                   if p(st, 'goal_assumed') == true
                   then ' (a guess -- :goal tells me)' else '' endif %]);
     endif;
+    ;;; plain names from an engine that sends them, else the internal ones
     if datalength(p(st, 'outside_goal') or {}) > 0 then
-        printf('    not needed for your goal:');
-        for c in_vector p(st, 'outside_goal') do printf(' %p', [^c]) endfor;
+        printf('    not needed for your goal: ');
+        lvars aside = p(st, 'outside_goal_says') or p(st, 'outside_goal'), i;
+        for i from 1 to datalength(aside) do
+            if i > 1 then printf(', ') endif;
+            printf('%p', [% aside(i) %]);
+        endfor;
         printf('\n');
     endif;
     for c in_vector (p(st, 'criteria') or {}) do
