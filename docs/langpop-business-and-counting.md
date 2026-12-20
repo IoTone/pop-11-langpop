@@ -1,0 +1,284 @@
+# Business Japanese, and counting
+
+**Plan, 2026-12-20. Nothing built.** Decided 2026-12-20: business is a
+fifth goal; Japanese only; the tester who tried conversation reviews the
+counter table and the business phrases; hearing a number covers plain
+numbers, times and dates, and all of them must be mastered.
+
+**Background.** Two pieces of work, raised after a
+native speaker tested the conversation goal: a goal for business
+conversation, and the number system that every goal needs (counting,
+dates, days of the week, lengths of time, "three weeks from now").
+They are separate pieces of work and either can go first. Counting
+helps more people, because it serves all five goals.
+
+Every Japanese line below is a draft. As with `graph/ja/travel.pl`, none
+of it ships until a native speaker has marked it.
+
+---
+
+## Part 1. Counting, dates and time
+
+### What is missing
+
+The words are already in `graph/ja/picks/n5.pl`: いち to まん, the seven
+曜日, 分, 秒, 来月, 毎週. What is missing is how they combine, and that
+is where learners go wrong:
+
+| written | wrong guess | right | why |
+|---|---|---|---|
+| 3分 | さんふん | さんぷん | ふん becomes ぷん after 1, 3, 4, 6, 8, 10 |
+| 6分 | ろくふん | ろっぷん | small っ |
+| 4時 | よんじ | よじ | 4 is よ here |
+| 9時 | きゅうじ | くじ | 9 is く here |
+| 4月 / 7月 / 9月 | よんがつ… | しがつ / しちがつ / くがつ | |
+| 1日 (the 1st) | いちにち | ついたち | dates 1–10, 14, 20 and 24 are old readings |
+| 1日 (one day) | ついたち | いちにち | **a duration is not a date** |
+| 20日 | にじゅうにち | はつか | |
+| 2日間 | ににちかん | ふつかかん | |
+| 4人 | よんにん | よにん | ひとり and ふたり are irregular too |
+| 3階 | さんかい | さんがい | |
+| 300 / 600 / 800 | さんひゃく… | さんびゃく / ろっぴゃく / はっぴゃく | prices |
+| 3000 / 8000 | さんせん… | さんぜん / はっせん | prices |
+| 10000 | じゅうせん | いちまん | numbers group by 万 |
+
+The 1st (ついたち) against one day (いちにち) is a good exam question,
+and at a hotel desk it matters.
+
+### It is generated, not listed
+
+A phrase list holds forty sentences, which is fine. A list of every date,
+time and price is not. The plan:
+
+- **A counter is an item; a number is not.** `counter(c_fun, '分', ...)`
+  is learned and gets a mastery score. Each question about it picks a
+  number.
+- **The readings come from a rule plus a table of exceptions.** A Pop-11
+  procedure, `lp_count_read(N, Counter)`, returns the reading or
+  readings. Accept every common one: はっぷん and はちふん, しちにん and
+  ななにん, じゅっぷん and じっぷん.
+- **Numbers are chosen with the exceptions in mind.** About half the
+  questions use a number the counter changes (3, 6, 8, 10 for 分; 1–10,
+  14, 20 and 24 for dates). A number the student got wrong comes back,
+  as a missed word does now.
+- **The table can be tested in full.** Every (number, counter) pair up to
+  the limit is checked against a reference table. The native reviewer
+  checks the table, not a list of sentences.
+
+### Counters, in two rounds
+
+**Round 1, needed by travel, conversation and the N5 exam:**
+つ (things), 人, 枚 (tickets), 円, 時, 分, 日 as a date, 日/日間 as a
+length of time, 曜日 (and 月火水木金土日 alone, as on a sign: 定休日 水),
+月 as the month, か月, 週間, 時間, 歳, 回, 番線.
+
+**Round 2, mostly for travel:** 泊 (いっぱく, にはく, さんぱく: hotel
+nights), 階, 本, 杯, 個, plus ごぜん/ごご, はん, and 〜から〜まで.
+
+### Four kinds of question
+
+1. **See it, choose the reading.** 3分 → さんぷん / さんふん / みっつふん.
+   Kana choices, like the kana rung. Asks `read`.
+2. **Hear it, type the number.** The voice says じゅうよっか; the student
+   types 14. A price (せんごひゃくえん → 1500), a platform, a time
+   (くじはん → 9:30). Answers in digits check the ear and nothing else,
+   and are easy to mark. Asks `hear`. This one matters most: on a trip,
+   the number you have to understand is the one somebody says.
+3. **Work out the day.** "Today is Tuesday the 14th. さらいしゅうの
+   きんようび is…" → 24. Also みっかご, にしゅうかんご, らいげつの
+   ついたち. This covers dates in the future.
+   It covers plain numbers and prices, times (9:30, ごご3じ) and dates
+   (4/20), and lengths of time (3週間). **All of it must be mastered:**
+   see Mastery below.
+4. **Say it** (later, with the microphone): show 4月20日, the student
+   says しがつはつか.
+
+### Mastery
+
+Hearing numbers is hard for every learner, so it is a requirement, not
+an extra. Counting gets its own criterion on the ladder, with one part
+for each kind of number: plain numbers and prices, times, dates, and
+lengths of time. Each part must pass to finish the level, for every
+goal, because no goal can do without numbers. It is measured on the
+"hear it, type the number" questions, with a time limit like the other
+criteria (the goal's extra time applies). A student who gets dates
+right but not times still sees the times part as unfinished on
+Progress, under its own name.
+
+The first rung that needs it is N5; travel stops at N5, so a traveller
+needs it too.
+
+### Recordings
+
+Kind 2 needs audio for numbers nobody wrote down. The set is limited
+(31 dates, 12 months, the hours with and without はん, minutes 1–59,
+about 200 sample prices, counts 1–10 for each counter): a few hundred
+recordings. Make them at deploy with Kokoro, as now, and don't commit
+them. `audio.say` with `cached_only` already covers playback. If a
+recording is missing, that question is left out; it does not fall back
+to the browser voice.
+
+### Which goals use it
+
+All of them, unlike phrases: exam (N5 listening is full of times and
+dates), travel (prices, platforms, nights, people), conversation (ages,
+days, how long), business (appointments: らいしゅうのかようびの
+さんじ). No goal hides counter items.
+
+---
+
+## Part 2. A business goal
+
+### A fifth goal, not a phrase pack
+
+`GOALS` becomes `[exam travel conversation reading business]`. What it
+changes:
+
+- **Which skills must pass:** both channels. Business cards and email are
+  read; meetings and the phone are heard.
+- **Time to answer:** 1.5×, as for conversation.
+- **Its own phrase list,** `graph/ja/business.pl`, built like
+  travel.pl. That means making the "phrase is for a trip" rule
+  (`langpop.p` around line 1111) general: a phrase list says which goal
+  it belongs to, and `lp_plan` keeps the phrases for the student's goal.
+- **Register questions,** below. These are what make it more than a
+  longer phrase list.
+
+Japanese only. English business conversation needs no separate
+culture of its own, and TOEIC already covers much of the language.
+
+### Situations and draft phrases
+
+Kana is the form the student is asked; the kanji form is shown beside it,
+because a business learner will meet 申します and 頂戴 written down.
+
+**名刺交換 — exchanging business cards**
+- めいしをちょうだいいたします — 名刺を頂戴いたします — Thank you for your card (said when you take it)
+- さくらしょうじのやまだともうします — さくら商事の山田と申します — I am Yamada, from Sakura Trading
+- もうしわけありません、めいしをきらしておりまして — 申し訳ありません、名刺を切らしておりまして — I'm sorry, I've run out of cards
+- おなまえはなんとおよみすればよろしいでしょうか — お名前は何とお読みすればよろしいでしょうか — How should I read your name?
+
+**紹介 — introductions**
+- はじめまして — How do you do
+- よろしくおねがいいたします — 宜しくお願いいたします — I look forward to working with you
+- こちらはぶちょうのたなかです — こちらは部長の田中です — This is Tanaka, our department head
+- ほんじつはおじかんをいただき、ありがとうございます — 本日はお時間をいただき、ありがとうございます — Thank you for your time today
+
+**挨拶 — greetings**
+- いつもおせわになっております — いつもお世話になっております — Thank you for your continued support (how a call or email to a client opens)
+- おつかれさまです — お疲れ様です — the greeting between colleagues
+- しつれいします — 失礼します — said going into a room
+- いらっしゃいませ — heard, not said: Welcome (to a customer)
+
+**お客様と — with a customer**
+- かしこまりました — Certainly
+- しょうしょうおまちください — 少々お待ちください — One moment, please
+- おまたせいたしました — お待たせいたしました — Sorry to keep you waiting
+- おそれいりますが — 恐れ入りますが — I'm sorry to trouble you, but…
+- もういちどおっしゃっていただけますか — もう一度おっしゃっていただけますか — Could you say that again?
+- たなかはただいませきをはずしております — 田中はただいま席を外しております — Tanaka is away from his desk (on the phone)
+- のちほどおりかえしおでんわいたします — 後ほど折り返しお電話いたします — I'll call you back shortly
+
+**お礼 — thanks**
+- まことにありがとうございます — 誠にありがとうございます — Thank you very much indeed
+- せんじつはありがとうございました — 先日はありがとうございました — Thank you for the other day
+- おいそがしいところありがとうございます — お忙しいところありがとうございます — Thank you for making time when you're busy
+- たすかりました — 助かりました — That was a great help
+
+**お別れ — leaving**
+- しつれいいたします — 失礼いたします — Goodbye (formal; also how a phone call ends)
+- おさきにしつれいします — お先に失礼します — I'm leaving before you (when leaving the office)
+- おつかれさまでした — お疲れ様でした — the reply to the line above
+- こんごともよろしくおねがいいたします — 今後ともよろしくお願いいたします — I look forward to continuing to work with you
+
+About 30 phrases. Apologies (もうしわけございません) are already listed
+under customers; they could be their own situation if the reviewer
+wants.
+
+### Register: what makes it business
+
+Remembering the phrases is half of it. The other half is choosing the
+right politeness for the person you're talking to. Two kinds of
+question:
+
+**Same meaning, three levels.** The prompt says who you're talking to
+(a friend, a colleague, a customer) and gives three choices:
+
+| meaning | casual | polite | business |
+|---|---|---|---|
+| thanks | ありがとう | ありがとうございます | まことにありがとうございます |
+| sorry | ごめん | すみません | もうしわけございません |
+| understood | わかった | わかりました | かしこまりました / しょうちいたしました |
+| wait | ちょっとまって | すこしまってください | しょうしょうおまちください |
+| I am X | X だよ | X です | X ともうします |
+
+**About me, or about them.** Business Japanese uses humble verbs for
+your own actions and respectful verbs for the customer's. Mixing them
+up is the classic mistake:
+
+| plain verb | about me (humble) | about the customer (respectful) |
+|---|---|---|
+| いる | おります | いらっしゃいます |
+| いく / くる | まいります | いらっしゃいます |
+| いう | もうします | おっしゃいます |
+| する | いたします | なさいます |
+| みる | はいけんします | ごらんになります |
+| たべる | いただきます | めしあがります |
+| しっている | ぞんじております | ごぞんじです |
+
+Question: "To a customer, about yourself: I'll go tomorrow →
+あしたまいります / あしたいらっしゃいます".
+
+**Insiders and outsiders.** Speaking to a customer, your own boss gets
+no さん: たなかはせきをはずしております, not たなかさんは. One
+question, asked in both directions; it's a common mistake for people
+new to business Japanese.
+
+Data: `register(Id, Meaning, Level)` and `keigo(Id, Verb, humble|respectful)`
+in business.pl. A register question requires the phrases it compares, so
+it comes once they have been seen.
+
+### Card etiquette is a note, not a question
+
+Exchanging cards involves more than words: two hands, the card turned
+so they can read it, read it before putting it away, keep it on the
+table during the meeting, never write on it. This is shown as a short
+note with the 名刺交換 situation (on Phrases and in the zine) and never
+marked. Nobody should lose a level for not knowing which way to hold a
+card.
+
+---
+
+## Order of work
+
+1. **Counting engine:** `lp_count_read`, the exceptions table,
+   exhaustive tests. No UI. *Reviewer: checks the table.*
+   **Built 2026-12-20:** `count.p`, `tests/test_langpop_count.p` (207
+   checks: a hand-typed reference table, then every number in each
+   counter's range), and `tools/count-table.p`, which prints the table
+   for review (`poplog basepop11 tools/count-table.p < /dev/null >
+   count-table.md`). 16 counters: the plan's round 1, plus 年 and 日間.
+   Not yet loaded by langpop.p; step 2 does that.
+2. **Counting questions** 1 and 3 (see and choose, work out the day),
+   on Learn. Round 1 counters.
+3. **Number recordings at deploy**, then question 2 (hear and type:
+   numbers, times, dates, lengths of time) and the counting criterion
+   on the ladder. The server needs an answer box that takes digits, a
+   time and a date.
+4. **Business goal:** the fifth goal, phrase lists tied to a goal, and
+   business.pl. *Reviewer: checks the phrases.*
+5. **Register, keigo and insider/outsider questions**; the card note.
+6. **Server:** the goal picker, Phrases situations, Progress names,
+   gettext ja/es, the zine pages.
+7. Round 2 counters.
+
+Steps 1–3 and 4–5 don't depend on each other.
+
+## Decided
+
+1. Business is a fifth goal.
+2. Japanese only.
+3. The tester who tried conversation reviews both the counter table and
+   the business phrases.
+4. Hearing a number covers plain numbers, times and dates, and must be
+   mastered (see Mastery).
