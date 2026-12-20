@@ -85,6 +85,11 @@ uses utf8;
 vars langpop_dir;
 sys_fname_path(popfilename) -> langpop_dir;
 
+;;; How a number reads with a counter (3分 さんぷん).  Pure and small, so
+;;; it is always loaded: the counter items in graph/ja/counting.pl are
+;;; asked through it.
+pop11_compile(langpop_dir <> 'count.p');
+
 ;;; Fail with a sentence, not a mishap.  Two of the libraries this
 ;;; program leans on are younger than most installed Poplogs: lib/json
 ;;; grew json_object on 2026-10-01, and lib/jsonrpc (which server.p
@@ -174,6 +179,7 @@ vars
     lp_confs    = newproperty([], 256, [], "perm"),     ;;; item -> [[other why] ...]
     lp_skanjis  = newproperty([], 64, false, "perm"),   ;;; word -> kanji spelling
     lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
+    lp_counts   = newproperty([], 32, false, "perm"),   ;;; counter item -> count.p name
     lp_cues     = newproperty([], 64, [], "perm"),      ;;; reply -> what it answers
     lp_replies  = newproperty([], 64, [], "perm"),      ;;; cue -> what answers it
     lp_beliefs  = newproperty([], 1024, 0.0, "perm"),
@@ -282,6 +288,7 @@ enddefine;
 ;;;   photo     [see]             a picture is looked at
 ;;;   pattern   [produce]         a pattern is produced
 ;;;   phrase    [read hear]       a sentence for a trip, by meaning
+;;;   counter   [read]            how a number reads with it (count.p)
 ;;;   skill     [read]            a roll-up over whatever it requires
 ;;; `speak` is SAYING it, and it is not `produce`.  produce is composing
 ;;; a sentence, which a pattern item asks for and a keyboard can answer;
@@ -342,6 +349,9 @@ define lp_channels(item) -> chs;
     elseif k == "photo"    then [see]
     elseif k == "pattern"  then [produce]
     elseif k == "phrase"   then [read hear]
+    ;;; Read for now: 3分 shown, its reading chosen.  Heard comes with
+    ;;; the number recordings (docs/langpop-business-and-counting.md).
+    elseif k == "counter"  then [read]
     elseif k == "word"     then [read hear speak]
     elseif k == "grapheme" then
         if lp_kana_heard(item) then [read hear speak] else [read speak] endif
@@ -807,6 +817,20 @@ define :prolog lp_situ/2(i, sit, contn);
     chain(contn);
 enddefine;
 
+;;; counter/2 from graph/ja/counting.pl: which of count.p's counters an
+;;; item is, or `calendar` for working out a date.
+define :prolog lp_counter_item/2(i, name, contn);
+    lvars i, name, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(name) -> lp_counts(id) endunless;
+    chain(contn);
+enddefine;
+
+;;; For check(graph): does count.p know this counter?
+define :prolog lp_count_is/1(name, contn);
+    lvars name, contn;
+    if lp_count_known(prolog_deref(name)) then chain(contn) endif;
+enddefine;
+
 ;;; reply/2 from the same lists: `cue` is said to the traveller and
 ;;; `reply` is something they can say back.  Kept both ways round -- the
 ;;; drill needs a reply's cues to ask it and a cue's replies to keep
@@ -911,6 +935,7 @@ enddefine;
 lconstant GRAPH_FILES = ['graph/schema.pl' 'graph/resources.pl'
                          'graph/ja/ladder.pl' 'graph/ja/kana.pl'
                          'graph/ja/items.pl' 'graph/ja/travel.pl'
+                         'graph/ja/counting.pl'
                          'graph/en/ladder.pl' 'graph/en/items.pl'
                          'graph/en/a1.pl' 'graph/en/a2.pl'
                          'graph/en/b1.pl'
@@ -1037,6 +1062,7 @@ define lp_index();
     false -> lp_photos_ready;
     clearproperty(lp_skanjis);
     clearproperty(lp_situs);
+    clearproperty(lp_counts);
     clearproperty(lp_cues);
     clearproperty(lp_replies);
     clearproperty(lp_ranks);
@@ -4290,6 +4316,71 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
         -> (shape, prompt, answer, options);
 enddefine;
 
+;;; ------------------------------------------------------ a counter asked
+;;; 3分 is shown and its reading is one of four; the other three are the
+;;; mistakes count.p expects (さんふん, the plain number plus the
+;;; counter, the date for the length).  Which number is the seed's
+;;; choice: the ask count and the item's salt, like a phrase, so the
+;;; question is the same each time it is worked out until it is asked.
+;;;
+;;; THE DATE AND THE LENGTH ARE BOTH WRITTEN 日, and 1日 is ついたち as
+;;; one and いちにち as the other.  So the prompt says which: 📅 for a
+;;; date, ⏳ for a length.  A symbol, because the student reads it
+;;; before any Japanese and in any language.
+;;;
+;;; The calendar item asks a date sum instead: today in numbers, a day
+;;; in words (さらいしゅうの きんようび), the day of the month typed.
+define lp_count_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, c = lp_counts(item),
+          seed, n, key, wrong, pos, i, out = [], want;
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(c);
+    lp_asked(item) * 7 + lp_item_salt(item) -> seed;
+    if c == "calendar" then
+        lvars ans;
+        lp_count_calendar(seed) -> (prompt, ans, );
+        ("type", prompt, ans, []) -> (shape, prompt, answer, options);
+        return;
+    endif;
+    returnunless(lp_count_known(c));
+    lp_count_pick_seed(c, seed) -> n;
+    lp_count_read(n, c) -> key;
+    lp_count_wrong(n, c) -> wrong;
+    returnif(wrong == []);
+    min(3, length(wrong)) -> want;
+    ((seed div 2) mod (want + 1)) + 1 -> pos;
+    for i from 1 to want + 1 do
+        if i == pos then out <> [^key] -> out
+        else out <> [% hd(wrong) %] -> out; tl(wrong) -> wrong
+        endif;
+    endfor;
+    lp_count_show(n, c) -> prompt;
+    if c == "nichi" then '📅 ' <> prompt -> prompt
+    elseif c == "nichi_days" then '⏳ ' <> prompt -> prompt
+    endif;
+    ("pick", prompt, [% pos sys_>< '' %], out)
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; The reading to say once a counter question is answered: the right
+;;; choice, or for a date sum the day in kana (the first answer that is
+;;; not digits).  false for anything that is not a counter.
+define lp_count_said(item, shape, answer, options) -> s;
+    lvars item, shape, answer, options, s = false, a, n;
+    returnunless(lp_kind(item) == "counter" and answer /== []);
+    if shape == "pick" then
+        strnumber(hd(answer)) -> n;
+        if n and n >= 1 and n <= length(options) then options(n) -> s endif;
+    else
+        for a in answer do
+            if isstring(a) and not(strnumber(a)) and datalength(a) > 0
+            and a(1) == 16:E3 and a(2) /== 16:80 and a(2) /== 16:BC then
+                a -> s; return
+            endif;
+        endfor;
+    endif;
+enddefine;
+
 define lp_question(item, ch) -> (shape, prompt, answer, options);
     lvars item, ch, k = lp_kind(item), r, en, ja, glyph, kanji, reads;
     ("none", '', [], []) -> (shape, prompt, answer, options);
@@ -4402,6 +4493,8 @@ define lp_question(item, ch) -> (shape, prompt, answer, options);
         lp_word_question(item) -> (shape, prompt, answer, options);
     elseif k == "phrase" then
         lp_phrase_question(item) -> (shape, prompt, answer, options);
+    elseif k == "counter" then
+        lp_count_question(item) -> (shape, prompt, answer, options);
     endif;
 enddefine;
 
@@ -4783,6 +4876,12 @@ define lp_task_line(item, ch, shape, prompt) -> s;
             lp_task_pair('COUNTING.  Count the beats in this word, and type the number.',
                          '拍：この単語の拍を数えて、数字を書いてください。')
         endif -> s;
+    elseif shape == "pick" and k == "counter" then
+        lp_task_pair('READING.  How is this said?  Type its number.',
+                     '読み：読み方はどれですか。番号を書いてください。') -> s;
+    elseif shape == "type" and k == "counter" then
+        lp_task_pair('DATES.  Work out the date.  Type the day of the month as a number.',
+                     '日付：何日ですか。数字で書いてください。') -> s;
     elseif shape == "pick" then
         if lp_mix_of(item) then
             lp_task_pair('MEANING.  Which word means this?  Type its number.',
@@ -7228,6 +7327,16 @@ define lp_probe_breadth(item) -> n;
         ;;; they are two different questions to a learner who has
         ;;; learned only one of the two words.
         2 -> n;
+    elseif lp_kind(item) == "counter" and lp_counts(item) then
+        ;;; A counter is asked with a different number each time: as
+        ;;; many questions as its practice range has numbers, and a date
+        ;;; sum has more than anyone will answer.
+        if lp_counts(item) == "calendar" then 1000 -> n
+        elseif lp_count_known(lp_counts(item)) then
+            lvars plo, phi;
+            lp_count_practice(lp_counts(item)) -> (plo, phi);
+            phi - plo + 1 -> n;
+        endif;
     elseif lp_kind(item) == "sound" and lp_pairs_of(item) /== [] then
         ;;; One question per confusion pair, which is why four pairs were
         ;;; written for most contrasts: AUDIT_THIN is three.

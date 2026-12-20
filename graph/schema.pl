@@ -8,6 +8,7 @@
 %       Id      a flat atom, the item's IDENTITY.  An item is not its
 %               spelling: hi_a is the identity, 'あ' is one of its forms.
 %       Kind    grapheme | sound | word | pattern | skill | confusion
+%               | phrase | photo | counter
 %       Lang    ja | en
 %       Level   a ladder node (ladder/3 below), never an integer
 %       Source  provenance, always: own(kana) | jmdict('1358280') |
@@ -91,6 +92,16 @@ situation(none, none).
 % And for reply/2: what a traveller can say back to what is said to them.
 % Only a phrase list that has exchanges states any.
 reply(none, none).
+
+% counter/2 is stated by graph/ja/counting.pl, which always loads; the
+% clause is for a graph assembled without it, as the others above are.
+counter(none, none).
+
+% A counter item names a counter count.p knows, or the date sum.
+violation(counter_unknown(I, N)) :-
+    counter(I, N), I \== none, N \== calendar, \+ lp_count_is(N).
+violation(counter_not_an_item(I)) :-
+    counter(I, _), I \== none, \+ item(I, counter, _, _, _).
 
 content_built(Lang, Level) :- generated(_, Lang, Level, N, _), N > 0.
 
@@ -270,6 +281,7 @@ index :- depicts(I, T), lp_depict(I, yes, T), fail.
 index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
 index :- situation(I, S), lp_situ(I, S), fail.
+index :- counter(I, N), lp_counter_item(I, N), fail.
 index :- reply(C, R), lp_reply(C, R), fail.
 index :- ladder(Lang, N, Level), lp_ladder(Lang, N, Level), fail.
 index :- exit(Lang, Level, C, Th, Ms), lp_exit(Lang, Level, C, Th, Ms), fail.

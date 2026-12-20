@@ -236,6 +236,10 @@ enddefine;
 define lp_audio_text(item) -> (text, why);
     lvars item, text = false, why = false, sc, order;
     unless lp_kind(item) then 'no_such_item' -> why; return endunless;
+    ;;; A counter is never said alone -- ふん is not a word anyone says --
+    ;;; and what was asked is a number with it, which one recording per
+    ;;; item cannot hold.  The number recordings are their own step.
+    if lp_kind(item) == "counter" then 'counted' -> why; return endif;
     if lp_ilang(item) == "en" then SPOKEN_EN else SPOKEN_JA endif -> order;
     for sc in order do
         lp_form_of(item, sc) -> text;

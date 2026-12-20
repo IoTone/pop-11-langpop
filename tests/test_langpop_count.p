@@ -313,4 +313,110 @@ for n from 0 to 23 do
 endfor;
 check('every time reads', bad, []);
 
+;;; ------------------------------------------------- asking
+;;; Every wrong choice, for every number a counter is asked with, is
+;;; really wrong: a choice that is also accepted would mark a right
+;;; answer wrong.  And there is always at least one.
+for c in lp_count_counters() do
+    lvars lo, hi, w;
+    lp_count_practice(c) -> (lo, hi);
+    [] -> bad;
+    for n from lo to min(hi, 400) do
+        lp_count_wrong(n, c) -> w;
+        if w == [] then bad <> [^n] -> bad endif;
+        for rs in w do
+            if lp_count_ok(n, c, rs) or not(kana_only(rs)) then bad <> [^n] -> bad endif
+        endfor;
+    endfor;
+    check('every wrong choice for ' sys_>< c sys_>< ' is wrong', bad, []);
+endfor;
+
+check('6分: the plain reading is a choice', member('ろくふん', lp_count_wrong(6, "fun")), true);
+check('the 1st: one day is a choice', member('いちにち', lp_count_wrong(1, "nichi")), true);
+check('one day: the 1st is a choice', member('ついたち', lp_count_wrong(1, "nichi_days")), true);
+check('300円: さんひゃく is a choice', member('さんひゃくえん', lp_count_wrong(300, "en")), true);
+check('5000円: ごまん is a choice', member('ごまんえん', lp_count_wrong(5000, "en")), true);
+
+;;; Prices are round, and half have a 3, 6 or 8 where it changes things.
+[] -> bad;
+lvars hard = 0;
+for n from 0 to 999 do
+    lvars p = lp_count_pick_seed("en", n);
+    unless p >= 100 and p <= 20000 and p mod 10 == 0
+           and (p < 1000 or p mod 100 == 0) then bad <> [^p] -> bad endunless;
+    if issubstring('びゃく', lp_count_read(p, "en")) or issubstring('ぴゃく', lp_count_read(p, "en"))
+    or issubstring('ぜん', lp_count_read(p, "en")) or issubstring('っせん', lp_count_read(p, "en")) then
+        hard + 1 -> hard
+    endif;
+endfor;
+check('every price is round and in range', bad, []);
+check_true('at least a third of prices change the number', hard >= 333);
+
+;;; The same seed, the same question.
+check('a seed picks the same number twice',
+      lp_count_pick_seed("fun", 41), lp_count_pick_seed("fun", 41));
+check_true('half the seeds pick a number the rule changes',
+      lp_count_tricky(lp_count_pick_seed("fun", 40), "fun"));
+
+;;; ------------------------------------------------- which day
+;;; Checked by calendar weeks, not by the sum the generator does: the
+;;; Monday of today's week and the Monday of the answer's week are
+;;; 0, 1, 2 or -1 weeks apart, and the weekday is the one named.
+define named_day(words) -> found;
+    lvars words, found = false, j, names = lp_count_weekday_names();
+    for j from 1 to 7 do
+        if issubstring(names(j), words) then j -> found endif
+    endfor;
+enddefine;
+define weeks_said(words) -> k;
+    lvars words, k = false;
+    if isstartstring('こんしゅう', words) then 0
+    elseif isstartstring('らいしゅう', words) then 1
+    elseif isstartstring('さらいしゅう', words) then 2
+    elseif isstartstring('せんしゅう', words) then -1
+    else false
+    endif -> k;
+enddefine;
+define days_said(words) -> k;
+    lvars words, k = false, n;
+    if words = 'あした' then 1 elseif words = 'あさって' then 2
+    elseif words = 'きのう' then -1 elseif words = 'おととい' then -2
+    else
+        for n from 1 to 10 do
+            if words = lp_count_read(n, "nichi_days") <> 'ご' then n -> k endif;
+            if words = lp_count_read(n, "shuukan") <> 'ご' then 7 * n -> k endif;
+        endfor;
+        k
+    endif -> k;
+enddefine;
+
+[] -> bad;
+lvars kinds_seen = [];
+for n from 0 to 3000 do
+    lvars mo, d, bw, words, off, day, ans, tw, wks, ds, len, prompt;
+    lp_count_calendar_parts(n) -> (mo, d, bw, words, off);
+    lp_count_calendar(n) -> (prompt, ans, day);
+    if mo == 2 then 28 else lp_count_month_days(mo) endif -> len;
+    named_day(words) -> tw; weeks_said(words) -> wks; days_said(words) -> ds;
+    unless member(words, kinds_seen) then words :: kinds_seen -> kinds_seen endunless;
+    unless day >= 1 and day <= len and d >= 1 and d <= len
+           and bw >= 1 and bw <= 6 and hd(ans) = (day sys_>< '')
+           and member(lp_count_read(day, "nichi"), ans) do
+        bad <> [^n] -> bad
+    endunless;
+    if wks then
+        ;;; the weekday named, never Sunday, in the week said
+        unless tw and tw <= 6 and ((bw - 1 + day - d) mod 7 + 7) mod 7 + 1 == tw
+               and ((day - (tw - 1)) - (d - (bw - 1))) == 7 * wks do
+            bad <> [^n] -> bad
+        endunless;
+    elseif ds then
+        unless day - d == ds do bad <> [^n] -> bad endunless;
+    else
+        bad <> [^n] -> bad;
+    endif;
+endfor;
+check('every date sum is right, by the calendar', bad, []);
+check_true('and many different things are asked', length(kinds_seen) >= 30);
+
 test_summary();

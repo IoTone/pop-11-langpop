@@ -960,6 +960,12 @@ define lp_m_answer(msg) -> res;
                                and strnumber(hd(answer)) <= length(options)
                                then lp_jkey(options(strnumber(hd(answer))))
                                else lp_jkey(hd(answer)) endif,
+                   ;;; What to say aloud now, for an item with no recording
+                   ;;; of its own: a counter is never said alone, and what
+                   ;;; was asked is a number with it -- さんぷん, or the day
+                   ;;; a date sum came to.  null for everything else, which
+                   ;;; has audio.text.
+                   'say', lp_count_said(item, shape, answer, options) or json_null,
                    'mistook_for', if other then lp_jkey(other) else json_null endif,
                    ;;; the katakana whose beats they counted, so a client
                    ;;; can show the two side by side

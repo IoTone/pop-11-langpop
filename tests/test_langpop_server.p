@@ -244,6 +244,24 @@ check('a username in kana is a username',
              jsonrpc_obj([% 'student_id', 'ひろし' %]))('student_id'),
       'ひろし');
 
+;;; ----------------------------------------------------- a counter, said
+;;; A counter has no recording of its own -- what was asked is a number
+;;; with it -- so the answer says what to read aloud: the right reading.
+result('langpop/register', jsonrpc_obj([% 'student_id', 'counting',
+                                          'language', 'ja' %])).erase;
+vars cnsid = result('langpop/session.open',
+                    jsonrpc_obj([% 'student_id', 'counting' %]))('session_id');
+lvars (cnsh, cnp, cna, cno) = lp_question("c_fun", "read");
+vars cnr = result('langpop/answer',
+                  jsonrpc_obj([% 'session_id', cnsid, 'item', 'c_fun',
+                                 'answer', hd(cna), 'latency_ms', 900 %]));
+check('a counter answered is marked', cnr('correct'), true);
+check('and says the reading that was right', cnr('say'), cno(strnumber(hd(cna))));
+vars cnr2 = result('langpop/answer',
+                   jsonrpc_obj([% 'session_id', cnsid, 'item', 'hi_a',
+                                  'answer', 'a', 'latency_ms', 900 %]));
+check('anything else has nothing to say here', cnr2('say'), json_null);
+
 ;;; -------------------------------------------------------------- the plan
 vars plan = result('langpop/plan', jsonrpc_obj([% 'session_id', sid %]));
 check('the plan is the five vowels', plan('ready_count'), 5);

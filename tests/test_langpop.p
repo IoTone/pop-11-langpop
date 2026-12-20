@@ -264,6 +264,66 @@ check_true('with the words after', member("w_neko", ph_plan));
 check('the first thing asked is a phrase', lp_kind(lp_choose(ph_plan)), "phrase");
 lp_goals_reset();
 
+;;; COUNTERS (graph/ja/counting.pl, count.p): at N5, for every goal, once
+;;; the hiragana are read -- which they are here.  A length waits for the
+;;; point in time it counts in: 3時間 after 3時.
+"n5" -> lp_level;
+lvars cn_plan = lp_plan(), cn_i, cn_sh, cn_p, cn_a, cn_o;
+check_true('the counters are in an N5 plan', member("c_fun", cn_plan) and member("c_ji", cn_plan));
+check_false('hours, how long, wait for the hour', member("c_jikan", cn_plan));
+check_false('and the date sum for the dates', member("c_calendar", cn_plan));
+lp_goal_set("travel").erase;
+check_true('a traveller has them too', member("c_en", lp_plan()) and true);
+lp_goals_reset();
+check('a counter is read', lp_channels("c_fun"), [read]);
+check('it is fun in count.p', lp_counts("c_fun"), "fun");
+
+;;; Four readings, one of them the reading of the number shown.
+define cn_number(prompt) -> n;
+    lvars prompt, n = 0, i, ch;
+    for i from 1 to datalength(prompt) do
+        prompt(i) -> ch;
+        if ch >= `0` and ch <= `9` then n * 10 + ch - `0` -> n endif;
+    endfor;
+enddefine;
+for cn_i in [c_fun c_ji c_nichi c_nichi_days c_tsu c_nin c_en c_gatsu c_shuukan] do
+    lp_question(cn_i, "read") -> (cn_sh, cn_p, cn_a, cn_o);
+    check(cn_i sys_>< ' is a choice of four', [% cn_sh, length(cn_o) %], [pick 4]);
+    check(cn_i sys_>< ': the key is its reading',
+          cn_o(strnumber(hd(cn_a))), lp_count_read(cn_number(cn_p), lp_counts(cn_i)));
+    check(cn_i sys_>< ': the others are wrong',
+          [% lvars o; for o in cn_o do
+                 if lp_count_ok(cn_number(cn_p), lp_counts(cn_i), o) then o endif
+             endfor %],
+          [% cn_o(strnumber(hd(cn_a))) %]);
+endfor;
+lp_question("c_fun", "read") -> (cn_sh, cn_p, , );
+check('worked out twice, the same question', [% lp_question("c_fun", "read") %](2), cn_p);
+lp_question("c_nichi", "read") -> (, cn_p, , );
+check_true('a date says it is a date', isstartstring('📅', cn_p));
+lp_question("c_nichi_days", "read") -> (, cn_p, , );
+check_true('a length says it is a length', isstartstring('⏳', cn_p));
+check('the task line says what to do',
+      lp_task_line("c_fun", "read", "pick", '3分'),
+      'READING.  How is this said?  Type its number.');
+
+lp_question("c_calendar", "read") -> (cn_sh, cn_p, cn_a, cn_o);
+check('the date sum is typed', cn_sh, "type");
+check_true('it says what today is', isstartstring('きょう：', cn_p));
+check_true('and takes the day as digits', isnumber(strnumber(hd(cn_a))));
+check_true('or in kana', member(lp_count_read(strnumber(hd(cn_a)), "nichi"), cn_a));
+check('its task line', lp_task_line("c_calendar", "read", "type", cn_p),
+      'DATES.  Work out the date.  Type the day of the month as a number.');
+check('a counter has as many questions as numbers', lp_probe_breadth("c_fun"), 59);
+check('after a date sum, the day is said in kana',
+      lp_count_said("c_calendar", cn_sh, cn_a, cn_o),
+      lp_count_read(strnumber(hd(cn_a)), "nichi"));
+lp_question("c_fun", "read") -> (cn_sh, cn_p, cn_a, cn_o);
+check('after a reading, the right reading is said',
+      lp_count_said("c_fun", cn_sh, cn_a, cn_o), lp_count_read(cn_number(cn_p), "fun"));
+check_false('anything else has its own audio', lp_count_said("hi_a", "type", ['a'], []));
+"preschool" -> lp_level;
+
 ;;; A probe-carrying skill is NOT a roll-up: mora_count must still be
 ;;; answered, not aggregated -- its requires are teaching order.
 for ri in lp_edges_of("mora_count") do mark_known(ri) endfor;
@@ -2515,9 +2575,9 @@ for v in bad do
 endfor;
 check('every integrity check fires on a broken graph',
       sort(kinds),
-      [cycle item_without_form item_without_source level_not_on_ladder
-       reply_not_a_phrase requires_crosses_language requires_from_above
-       requires_unknown_item]);
+      [counter_not_an_item counter_unknown cycle item_without_form
+       item_without_source level_not_on_ladder reply_not_a_phrase
+       requires_crosses_language requires_from_above requires_unknown_item]);
 
 ;;; ------------------------------------------------------- persistence
 ;;; Assignments are the one thing that MUST outlive a session: the work

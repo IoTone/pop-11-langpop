@@ -398,3 +398,204 @@ enddefine;
 define lp_count_month_days(mo) -> n;
     lvars mo, n = {31 29 31 30 31 30 31 31 30 31 30 31}(mo);
 enddefine;
+
+;;; ------------------------------------------------- asking: one reading
+;;; The engine's questions are worked out again whenever they are asked
+;;; for -- lp_drillable calls lp_question only to see whether it can --
+;;; so a question is chosen by a SEED (how often the item has been asked,
+;;; and its salt), never by random.  The same seed is the same question.
+vars lp_count_trickies = newproperty([], 32, false, "perm");
+
+define lp_count_tricky_list(c) -> l;
+    lvars c, l = lp_count_trickies(c), lo, hi, k;
+    unless l then
+        lp_count_practice(c) -> (lo, hi);
+        [% for k from lo to hi do if lp_count_tricky(k, c) then k endif endfor %]
+            ->> l -> lp_count_trickies(c);
+    endunless;
+enddefine;
+
+;;; Even seeds take a number the rule changes, odd ones any number in
+;;; the practice range: about half and half, as the plan says.
+;;; A PRICE IS ROUND, and what goes wrong in one is the number, not 円:
+;;; さんびゃく, ろっぴゃく, はっぴゃく, さんぜん, はっせん.  So a price is
+;;; tens under a thousand and hundreds above it, and half of them have a
+;;; 3, 6 or 8 where it changes the reading.
+define lp_count_price(seed) -> n;
+    lvars seed, n, h = (seed div 2) mod 10, t = (seed div 20) mod 20;
+    if seed mod 2 == 0 then
+        {3 6 8}((seed div 2) mod 3 + 1) -> h;
+        if t mod 2 == 0 then {0 3 8}((seed div 6) mod 3 + 1) -> t endif;
+    endif;
+    if t == 0 then
+        h * 100 + ((seed div 7) mod 10) * 10 -> n;
+        if n < 100 then n + 100 -> n endif;
+    else
+        t * 1000 + h * 100 -> n;
+    endif;
+enddefine;
+
+define lp_count_pick_seed(c, seed) -> n;
+    lvars c, seed, n, lo, hi, t;
+    returnif(c == "en")(lp_count_price(seed) -> n);
+    lp_count_tricky_list(c) -> t;
+    lp_count_practice(c) -> (lo, hi);
+    if seed mod 2 == 0 and t /== [] then
+        t(((seed div 2) mod length(t)) + 1) -> n
+    else
+        lo + ((seed div 2) mod (hi - lo + 1)) -> n
+    endif;
+enddefine;
+
+;;; Wrong readings a learner would choose, the likeliest first, none of
+;;; them accepted: the plain number plus the counter; the number's other
+;;; readings (よん, し, よ); the same with っ or the counter's changed
+;;; sound where Japanese does not put them; the date where a length was
+;;; asked and the other way round; and last, the numbers next to it.
+;;; The number's own mistakes, made in the taught reading: whoever says
+;;; さんひゃく for 300 says it with any counter after it.
+lconstant NUMBER_SLIPS = [['さんびゃく' 'さんひゃく'] ['ろっぴゃく' 'ろくひゃく']
+                          ['はっぴゃく' 'はちひゃく'] ['さんぜん' 'さんせん']
+                          ['はっせん' 'はちせん'] ['いっせんまん' 'せんまん']];
+
+define lp_count_swap(s, old, new) -> out;
+    lvars s, old, new, out = false, at = issubstring(old, s);
+    if at then
+        substring(1, at - 1, s) <> new
+            <> substring(at + datalength(old), datalength(s) - at - datalength(old) + 1, s)
+            -> out
+    endif;
+enddefine;
+
+lconstant GEM_BEFORE = ['か' 'き' 'く' 'け' 'こ' 'さ' 'し' 'す' 'せ' 'そ'
+                        'た' 'ち' 'つ' 'て' 'と' 'ぱ' 'ぴ' 'ぷ' 'ぺ' 'ぽ'];
+
+define lp_count_wrong(n, c) -> out;
+    lvars n, c, out, ok = lp_count_readings(n, c), v = lp_count_info(c),
+          head, last, kind, d, nums, gems, bases, a, b, m, lo, hi,
+          stride = if n >= 1000 then 100 else 10 endif;
+    lp_count_range(c) -> (lo, hi);
+    lp_count_split(n) -> (head, last, kind, d);
+    [% head <> last,
+       if kind == "one" then
+           if d == 4 then head <> 'し', head <> 'よ'
+           elseif d == 7 then head <> 'しち'
+           elseif d == 9 then head <> 'く'
+           endif
+       endif %] -> nums;
+    ;;; ち, く and う become っ: いっ, ろっ, はっ, じゅっ, ひゃっ.
+    [% if isendstring('ち', last) or isendstring('く', last)
+       or isendstring('う', last) then
+           head <> substring(1, datalength(last) - 3, last) <> 'っ'
+       endif %] -> gems;
+    lp_count_uniq([% v(C_BASE), if v(C_GEM) then v(C_GEM) endif, v(C_AFTER_N) %])
+        -> bases;
+    lp_count_uniq([%
+        lp_count_naive(n, c),
+        for a in NUMBER_SLIPS do
+            lp_count_swap(lp_count_read(n, c), a(1), a(2)) -> b;
+            if b then b endif
+        endfor,
+        if c == "nichi" then
+            dl(lp_count_readings(n, "nichi_days"))
+        elseif c == "nichi_days" and n <= 31 then
+            dl(lp_count_readings(n, "nichi"))
+        endif,
+        for a in nums do for b in bases do a <> b endfor endfor,
+        for a in gems do
+            for b in bases do
+                if member(substring(1, 3, b), GEM_BEFORE) then a <> b endif
+            endfor
+        endfor,
+        ;;; A price's neighbours are prices: a step of 10 or 100 away, or
+        ;;; ten times as much, which is the 万 mistake (ごせん, ごまん).
+        for m in if c == "en" then
+                     [% n * 10, n + stride, n - stride, if n mod 100 == 0 then n div 10 endif %]
+                 else [% n + 1, n - 1, n + 2, n - 2 %]
+                 endif do
+            if m >= lo and m <= hi and m >= 1 then lp_count_read(m, c) endif
+        endfor
+    %]) -> out;
+    [% for a in out do unless member(a, ok) then a endunless endfor %] -> out;
+enddefine;
+
+;;; ------------------------------------------------- asking: which day
+;;; "Today is Tuesday the 14th of April.  What date is the Friday after
+;;; next?"  The base date is in numbers, so the question is about the
+;;; words for time -- らいしゅう, さらいしゅう, みっかご -- and not about
+;;; reading the date.  The answer is the day of the month, typed.
+;;;
+;;; NO SUNDAYS.  A Japanese calendar may start the week on Sunday or on
+;;; Monday, and the two agree about which week every other day is in, so
+;;; neither today nor the day asked about is ever a Sunday and the
+;;; question has one answer whichever calendar the student grew up with.
+lconstant
+    WEEKDAYS = {'げつようび' 'かようび' 'すいようび' 'もくようび'
+                'きんようび' 'どようび' 'にちようび'},
+    ;;; How Japanese writes the day on a calendar: 月 火 水 木 金 土 日.
+    WEEKDAY_MARK = {'月' '火' '水' '木' '金' '土' '日'},
+    FULL_DIGITS = {'０' '１' '２' '３' '４' '５' '６' '７' '８' '９'};
+
+define lp_count_full_digits(n) -> s;
+    lvars n, s = '', t = n sys_>< '', i;
+    for i from 1 to datalength(t) do
+        s <> FULL_DIGITS(t(i) - `0` + 1) -> s
+    endfor;
+enddefine;
+
+;;; (words, offset): what is asked, and how many days from today it is.
+;;; bw is today's weekday, 1 = Monday.  Every week-relative day is one of
+;;; Monday to Saturday.
+define lp_count_relation(seed, bw) -> (words, off);
+    lvars seed, bw, words, off, r = seed mod 10, w, k;
+    ;;; A weekday other than Sunday, and other than today for この週.
+    ((seed div 10) mod 6) + 1 -> w;
+    if r == 7 and w == bw then (w mod 6) + 1 -> w endif;
+    ((seed div 60) mod 9) + 2 -> k;              ;;; 2-10 days
+    if     r == 0 then ('あした', 1)
+    elseif r == 1 then ('あさって', 2)
+    elseif r == 2 then ('きのう', -1)
+    elseif r == 3 then ('おととい', -2)
+    elseif r == 4 then (lp_count_read(k, "nichi_days") <> 'ご', k)
+    elseif r == 5 then ('らいしゅうの ' <> WEEKDAYS(w), 7 - bw + w)
+    elseif r == 6 then ('さらいしゅうの ' <> WEEKDAYS(w), 14 - bw + w)
+    elseif r == 7 then ('こんしゅうの ' <> WEEKDAYS(w), w - bw)
+    elseif r == 8 then
+        ((k mod 3) + 1) -> k;                     ;;; 1-3 weeks
+        (lp_count_read(k, "shuukan") <> 'ご', 7 * k)
+    else ('せんしゅうの ' <> WEEKDAYS(w), w - bw - 7)
+    endif -> (words, off);
+enddefine;
+
+;;; The parts of a date question: month, today's day and weekday, the
+;;; words asked, and how many days on.  Kept apart from the prompt so the
+;;; tests can check the sum without repeating it.
+define lp_count_calendar_parts(seed) -> (mo, d, bw, words, off);
+    lvars seed, mo = ((seed div 7) mod 12) + 1, len, bw = (seed mod 6) + 1,
+          words, off, d, tries = 0;
+    lp_count_month_days(mo) -> len;
+    if mo == 2 then 28 -> len endif;
+    lp_count_relation(seed div 6, bw) -> (words, off);
+    ;;; Today: the first day from a seeded start that keeps the answer in
+    ;;; the same month.
+    ((seed div 3) mod len) + 1 -> d;
+    until (d + off >= 1 and d + off <= len) or tries > len do
+        (d mod len) + 1 -> d; tries + 1 -> tries;
+    enduntil;
+enddefine;
+
+;;; (prompt, answers, day).  The prompt is two lines: today, and what is
+;;; asked.  Accepted: the day in digits, half- or full-width, with or
+;;; without 日, or its reading.
+define lp_count_calendar(seed) -> (prompt, answers, day);
+    lvars seed, prompt, answers, day, mo, d, bw, words, off;
+    lp_count_calendar_parts(seed) -> (mo, d, bw, words, off);
+    d + off -> day;
+    'きょう：' <> (mo sys_>< '') <> '月' <> (d sys_>< '') <> '日（'
+        <> WEEKDAY_MARK(bw) <> '）\n' <> words <> 'は なんにち？' -> prompt;
+    [% day sys_>< '', (day sys_>< '') <> '日',
+       lp_count_full_digits(day), lp_count_full_digits(day) <> '日',
+       dl(lp_count_readings(day, "nichi")) %] -> answers;
+enddefine;
+
+define lp_count_weekday_names() -> v; lvars v = WEEKDAYS; enddefine;

@@ -1,7 +1,7 @@
-% tests/bad.pl -- a graph that is wrong in eight ways.
+% tests/bad.pl -- a graph that is wrong in ten ways.
 %
 % Compiled LAST by the test suite, which replaces item/5, form/3,
-% requires/2 and reply/2 wholesale (Poplog Prolog consults are reconsults), so these
+% requires/2, reply/2 and counter/2 wholesale (Poplog Prolog consults are reconsults), so these
 % facts are the only graph in scope while the checks run.  Without this
 % file the integrity suite would pass on an empty set of rules and nobody
 % would notice.
@@ -29,3 +29,10 @@ requires(b_ok,     b_missing).                        % requires_unknown_item
 requires(b_en,     b_ok).                             % requires_crosses_language
 requires(b_low,    b_ok).                             % requires_from_above
 reply(b_ok,       b_missing).                        % reply_not_a_phrase
+
+% A counter count.p has never heard of, and a counter that is not an
+% item of kind counter.
+item(b_count,     counter, ja, n5, own(test)).
+form(b_count,     hiragana, 'か').
+counter(b_count,  no_such_counter).                  % counter_unknown
+counter(b_ok,     fun).                              % counter_not_an_item

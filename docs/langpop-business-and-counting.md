@@ -261,6 +261,21 @@ card.
    Not yet loaded by langpop.p; step 2 does that.
 2. **Counting questions** 1 and 3 (see and choose, work out the day),
    on Learn. Round 1 counters.
+   **Built 2026-12-21:** `graph/ja/counting.pl` makes each counter an
+   item of kind `counter` at N5 (a length after its point in time: 時間
+   after 時, 日間 after 日), plus `c_calendar` for the date sum, after
+   the dates, days and weeks. A counter question shows 3分 and four
+   readings; the three wrong ones are the mistakes `lp_count_wrong`
+   expects (the plain number plus the counter, よん/し/よ, a misplaced
+   っ or ぷ, the date for the length, and for prices さんひゃく, はちせん
+   and the 万 slip). 📅 and ⏳ say whether a 日 is a date or a length.
+   Prices are round. The date sum gives today in numbers and the day in
+   words, and takes the answer in digits, full-width digits or kana; it
+   is checked against calendar weeks for 3,001 seeds. After an answer
+   the reading is said with the device's voice (`say` on the answer
+   reply), since counters have no recordings yet. Progress shows
+   nothing new: counters get a criterion in step 3, and Progress
+   names criteria.
 3. **Number recordings at deploy**, then question 2 (hear and type:
    numbers, times, dates, lengths of time) and the counting criterion
    on the ladder. The server needs an answer box that takes digits, a
