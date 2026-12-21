@@ -43,6 +43,10 @@ criterion_means(ja, recognise(katakana), 'reading katakana').
 criterion_means(ja, skill(mora_count),   'counting the beats in a word').
 criterion_means(ja, skill(mora_sokuon),  'the small っ (a held beat)').
 criterion_means(ja, skill(dakuten),      'the marks that change a sound (か/が, は/ぱ)').
+criterion_means(ja, counting(numbers),    'hearing numbers and prices').
+criterion_means(ja, counting(times),      'hearing the time').
+criterion_means(ja, counting(dates),      'hearing a date').
+criterion_means(ja, counting(lengths),    'hearing how long something takes').
 
 % exit(Lang, Level, Criterion, Threshold, LatencyMs)
 %
@@ -82,6 +86,13 @@ exit(ja, preschool, vocabulary(50, hear),  0.80, 4000).
 exit(ja, n5, vocabulary(800, read),    0.80, 4000).
 exit(ja, n5, vocabulary(800, hear),    0.80, 4000).
 exit(ja, n5, kanji(103, read),         0.80, 4000).
+% Numbers by ear (graph/ja/counting.pl): each heard and typed, for every
+% goal.  Six seconds and not four, because a time or a date takes longer
+% to type than a word.
+exit(ja, n5, counting(numbers),        0.80, 6000).
+exit(ja, n5, counting(times),          0.80, 6000).
+exit(ja, n5, counting(dates),          0.80, 6000).
+exit(ja, n5, counting(lengths),        0.80, 6000).
 
 exit(ja, n4, vocabulary(1500, read),   0.80, 3500).
 exit(ja, n4, vocabulary(1500, hear),   0.80, 3500).
@@ -136,3 +147,4 @@ provenance(exit(ja, n1, kanji(_, _), _, _), kanjidic2(jlpt(1))).
 provenance(exit(ja, _, vocabulary(_, _), _, _), estimate(community)).
 provenance(exit(ja, _, recognise(_), _, _), own(kana)).
 provenance(exit(ja, _, skill(_), _, _), own(kana)).
+provenance(exit(ja, _, counting(_), _, _), own(counting)).

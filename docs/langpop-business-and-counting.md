@@ -1,6 +1,6 @@
 # Business Japanese, and counting
 
-**Plan, 2026-12-20. Nothing built.** Decided 2026-12-20: business is a
+**Plan, 2026-12-20. Steps 1–3 built 2026-12-21.** Decided 2026-12-20: business is a
 fifth goal; Japanese only; the tester who tried conversation reviews the
 counter table and the business phrases; hearing a number covers plain
 numbers, times and dates, and all of them must be mastered.
@@ -111,8 +111,8 @@ needs it too.
 ### Recordings
 
 Kind 2 needs audio for numbers nobody wrote down. The set is limited
-(31 dates, 12 months, the hours with and without はん, minutes 1–59,
-about 200 sample prices, counts 1–10 for each counter): a few hundred
+(every date, the hours at twelve minutes with and without ごぜん/ごご,
+237 sample prices, the practice range for each counter): 1,109
 recordings. Make them at deploy with Kokoro, as now, and don't commit
 them. `audio.say` with `cached_only` already covers playback. If a
 recording is missing, that question is left out; it does not fall back
@@ -280,6 +280,26 @@ card.
    numbers, times, dates, lengths of time) and the counting criterion
    on the ladder. The server needs an answer box that takes digits, a
    time and a date.
+   **Built 2026-12-21:** four items heard and never read,
+   `c_hear_numbers`, `c_hear_times`, `c_hear_dates` and `c_hear_lengths`,
+   each after the counters it draws on, and each the whole of one N5
+   requirement, `counting(numbers)` and so on (six seconds, not four:
+   a time takes longer to type than a word). Progress shows them as
+   "hearing numbers and prices", "hearing the time", "hearing a date"
+   and "hearing how long something takes". No goal sets them aside: a
+   reading goal still gets the listening slot, holding these four
+   only. What is said is a fixed list in `count.p`, 1,109 things: the
+   practice range for each count and length, 237 round prices, every
+   hour at twelve minutes plus ごぜん/ごご, and every date of a leap
+   year. `--audio n5` records the list (named `count`, keyed by text) and
+   the cleaner keeps it. A question takes one whose recording is on disk
+   and otherwise is not asked. Answers: 1500, 1,500, 1500円; 9:30,
+   09:30, 9時30分, 9時半, and a pm time on the 24-hour clock; 4/20,
+   04/20, 4月20日. Full-width digits, colon, slash and comma count as
+   their ASCII selves, and a wrong number is never a typing slip. After
+   the answer the reading is shown, taken from the recording's sidecar
+   so it is never sent with the question. The server's answer box
+   already takes all of these; Learn gained one line, "What was said:".
 4. **Business goal:** the fifth goal, phrase lists tied to a goal, and
    business.pl. *Reviewer: checks the phrases.*
 5. **Register, keigo and insider/outsider questions**; the card note.

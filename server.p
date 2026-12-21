@@ -581,13 +581,15 @@ define lp_m_next(msg) -> res;
     ;;; The order lp_next asks in, so both doors ask the same way: the
     ;;; words by ear on the fourth question even with reviews owed, then
     ;;; the reviews, then anything else by ear on the fourth question.
-    lvars slot = not(requeued) and (lp_asked_n + 1) mod lp_hear_every_words() == 0
-                 and not(lp_goal_outside_hear()),
+    ;;; A reader's slot holds only the numbers heard, which every goal
+    ;;; needs (lp_goal_outside).
+    lvars slot = not(requeued) and (lp_asked_n + 1) mod lp_hear_every_words() == 0,
           anyslot = not(requeued) and (lp_asked_n + 1) mod lp_hear_every_any() == 0
                  and not(lp_goal_outside_hear()),
           hitem;
     if slot then
-        dlocal lp_hear_words_only = true;
+        dlocal lp_hear_words_only =
+            if lp_goal_outside_hear() then "counting" else true endif;
         lp_choose_hear() -> hitem;
         false -> lp_hear_words_only;
         if hitem then hitem -> item; "hear" -> ch endif;
@@ -965,7 +967,7 @@ define lp_m_answer(msg) -> res;
                    ;;; was asked is a number with it -- さんぷん, or the day
                    ;;; a date sum came to.  null for everything else, which
                    ;;; has audio.text.
-                   'say', lp_count_said(item, shape, answer, options) or json_null,
+                   'say', lp_count_said(item, shape, answer, options, prompt) or json_null,
                    'mistook_for', if other then lp_jkey(other) else json_null endif,
                    ;;; the katakana whose beats they counted, so a client
                    ;;; can show the two side by side

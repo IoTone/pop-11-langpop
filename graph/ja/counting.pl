@@ -66,3 +66,40 @@ gloss(c_calendar, en, 'working out a date: next Friday, in three days').
 requires(c_calendar, c_nichi).
 requires(c_calendar, c_nichi_days).
 requires(c_calendar, c_shuukan).
+
+% HEARING A NUMBER.  A number is played and typed: in digits, as a time
+% (9:30) or as a date (4/20).  Four items, one per part, and each is the
+% whole of one requirement on the N5 rung (ladder.pl, counting/1): a
+% student cannot finish N5 without catching numbers, times, dates and
+% lengths of time by ear, whatever their goal -- the owner's decision,
+% 2026-12-20.  What each one says is written out in count.p, and the
+% deploy records it all (--audio n5).
+%
+% Heard only, so they come after the counters they draw on are read:
+% the ear is asked about what the eye already knows.
+item(Id, counter, ja, n5, own(counting)) :- hears(Id, _, _, _).
+counter(Id, Name) :- hears(Id, Name, _, _).
+form(Id, hiragana, Kana) :- hears(Id, _, Kana, _).
+gloss(Id, en, En) :- hears(Id, _, _, En).
+
+% hears(Id, Counter, Kana, GlossEn)
+hears(c_hear_numbers, hear_numbers, 'かず',     'hearing numbers and prices').
+hears(c_hear_times,   hear_times,   'じこく',   'hearing the time').
+hears(c_hear_dates,   hear_dates,   'ひづけ',   'hearing a date').
+hears(c_hear_lengths, hear_lengths, 'きかん',   'hearing how long').
+
+requires(c_hear_numbers, c_en).
+requires(c_hear_numbers, c_nin).
+requires(c_hear_numbers, c_tsu).
+requires(c_hear_times,   c_ji).
+requires(c_hear_times,   c_fun).
+requires(c_hear_dates,   c_gatsu).
+requires(c_hear_dates,   c_nichi).
+requires(c_hear_lengths, c_jikan).
+requires(c_hear_lengths, c_nichi_days).
+requires(c_hear_lengths, c_shuukan).
+
+criterion_item(counting(numbers), c_hear_numbers).
+criterion_item(counting(times),   c_hear_times).
+criterion_item(counting(dates),   c_hear_dates).
+criterion_item(counting(lengths), c_hear_lengths).

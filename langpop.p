@@ -131,7 +131,7 @@ vars procedure (
     lp_lower, lp_edit, lp_level_index, lp_asked, lp_learner_lang,
     lp_question, lp_place_seen, lp_place_levels, lp_renderable,
     lp_probeable, lp_askable_here, lp_secs, lp_load_audio, lp_show_sheet,
-    lp_langs, lp_drillable_on,
+    lp_langs, lp_drillable_on, lp_count_hear_part,
     ;;; audio.p
     lp_audio_ready, lp_audio_slug, lp_audio_path_of, lp_audio_path,
     lp_audio_play_bg, lp_audio_play, lp_audio_text, lp_recorder,
@@ -351,7 +351,8 @@ define lp_channels(item) -> chs;
     elseif k == "phrase"   then [read hear]
     ;;; Read for now: 3分 shown, its reading chosen.  Heard comes with
     ;;; the number recordings (docs/langpop-business-and-counting.md).
-    elseif k == "counter"  then [read]
+    elseif k == "counter"  then
+        if lp_count_hear_part(item) then [hear] else [read] endif
     elseif k == "word"     then [read hear speak]
     elseif k == "grapheme" then
         if lp_kana_heard(item) then [read hear speak] else [read speak] endif
@@ -827,8 +828,11 @@ enddefine;
 
 ;;; For check(graph): does count.p know this counter?
 define :prolog lp_count_is/1(name, contn);
-    lvars name, contn;
-    if lp_count_known(prolog_deref(name)) then chain(contn) endif;
+    lvars name, contn, n = prolog_deref(name);
+    if lp_count_known(n)
+    or member(n, [hear_numbers hear_times hear_dates hear_lengths]) then
+        chain(contn)
+    endif;
 enddefine;
 
 ;;; reply/2 from the same lists: `cue` is said to the traveller and
@@ -1832,6 +1836,12 @@ enddefine;
 define lp_slip(typed, answers) -> yes;
     lvars typed, answers, a, t, yes = false;
     returnif(typed = '' or not(typed)) (false -> yes);
+    ;;; A NUMBER IS NOT A TYPO.  9:31 for 9:30 and 14 for 15 are one key
+    ;;; away and are the mistake the question is there to find.
+    for a in answers do
+        a sys_>< '' -> a;
+        returnif(datalength(a) > 0 and a(1) >= `0` and a(1) <= `9`);
+    endfor;
     for a in answers do
         a sys_>< '' -> a;
         lp_typo_tol(max(length(typed), length(a))) -> t;
@@ -3060,7 +3070,8 @@ define lp_lower(s) -> t;
 enddefine;
 
 define lp_norm(s) -> t;
-    lp_lower(lp_trim(s)) -> t;
+    ;;; Full-width digits fold to ASCII: １５：３０ is 15:30 (count.p).
+    lp_lower(lp_trim(lp_count_fold(s))) -> t;
 enddefine;
 
 ;;; ------------------------------------------------------------- questions
@@ -3901,6 +3912,42 @@ enddefine;
 ;;;   - at the NORMAL rate.  A slowed voice is an easier exposure, and
 ;;;     for the geminate words it is a rhythm the language does not have
 ;;;     -- so it is a fine way to study and not a way to be measured.
+;;; ------------------------------------------------- a number heard
+;;; The four listening items of graph/ja/counting.pl -- numbers, times,
+;;; dates, lengths -- are heard and never read: a number is played and
+;;; typed.  Which one is the seed's choice from the part's set in count.p,
+;;; taken only if its recording is on disk; the next seeds are tried when
+;;; it is not, so a deploy still recording is a smaller pool and not a
+;;; broken question.
+define lp_count_hear_part(item) -> part;
+    lvars item, c = lp_counts(item), part = false;
+    if     c == "hear_numbers" then "numbers"
+    elseif c == "hear_times"   then "times"
+    elseif c == "hear_dates"   then "dates"
+    elseif c == "hear_lengths" then "lengths"
+    else false endif -> part;
+enddefine;
+
+;;; Recordings of numbers are named `count`, not by item: the text is
+;;; the key, and さんぷん is one file whichever question says it.
+lconstant COUNT_AUDIO = 'count';
+
+define lp_count_hear_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, part = lp_count_hear_part(item),
+          seed, k, e, path, why;
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(part);
+    lp_asked(item) * 7 + lp_item_salt(item) -> seed;
+    for k from 0 to 80 do
+        lp_count_hear_pick(part, seed + k * 11) -> e;
+        lp_audio_path_of(COUNT_AUDIO, e(1), "ja", "normal") -> (path, why);
+        unless why then
+            ("listen", path, e(2), []) -> (shape, prompt, answer, options);
+            return;
+        endunless;
+    endfor;
+enddefine;
+
 define lp_hear_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, path, why;
     ("none", '', [], []) -> (shape, prompt, answer, options);
@@ -3914,6 +3961,10 @@ define lp_hear_question(item) -> (shape, prompt, answer, options);
     ;;; graph/en/items.pl is for.
     if lp_kind(item) == "sound" or lp_kind(item) == "confusion" then
         lp_pair_question(item) -> (shape, prompt, answer, options);
+        return;
+    endif;
+    if lp_kind(item) == "counter" then
+        lp_count_hear_question(item) -> (shape, prompt, answer, options);
         return;
     endif;
     lp_audio_path(item, "normal") -> (path, why);
@@ -4365,10 +4416,21 @@ enddefine;
 ;;; The reading to say once a counter question is answered: the right
 ;;; choice, or for a date sum the day in kana (the first answer that is
 ;;; not digits).  false for anything that is not a counter.
-define lp_count_said(item, shape, answer, options) -> s;
-    lvars item, shape, answer, options, s = false, a, n;
+;;; For a number HEARD the prompt is the recording, and what it said is
+;;; in the sidecar written beside it (audio.p): shown after the answer,
+;;; never sent with the question, where it would be the answer in kana.
+define lp_count_said(item, shape, answer, options, prompt) -> s;
+    lvars item, shape, answer, options, prompt, s = false, a, n, side;
     returnunless(lp_kind(item) == "counter" and answer /== []);
-    if shape == "pick" then
+    if shape == "listen" then
+        returnunless(isstring(prompt) and datalength(prompt) > 4);
+        lp_read_file(substring(1, datalength(prompt) - 4, prompt) <> '.json')
+            -> side;
+        returnunless(side);
+        json_parse(side) -> side;
+        side('text') -> s;
+        unless isstring(s) then false -> s endunless;
+    elseif shape == "pick" then
         strnumber(hd(answer)) -> n;
         if n and n >= 1 and n <= length(options) then options(n) -> s endif;
     else
@@ -4846,7 +4908,19 @@ enddefine;
 define lp_task_line(item, ch, shape, prompt) -> s;
     lvars item, ch, shape, prompt, s = false, k = lp_kind(item),
           ja = lp_ilang(item) == "ja";
-    if shape == "listen" then
+    if shape == "listen" and k == "counter" then
+        lvars part = lp_count_hear_part(item);
+        if part == "times" then
+            lp_task_pair('LISTENING.  You will hear a time.  Type it, like 9:30.',
+                         '聞き取り：時刻を言います。9:30 のように書いてください。')
+        elseif part == "dates" then
+            lp_task_pair('LISTENING.  You will hear a date.  Type it as month/day, like 4/20.',
+                         '聞き取り：日付を言います。4/20 のように「月/日」で書いてください。')
+        else
+            lp_task_pair('LISTENING.  You will hear a number.  Type it in digits.',
+                         '聞き取り：数を言います。数字で書いてください。')
+        endif -> s;
+    elseif shape == "listen" then
         if k == "grapheme" then
             lp_task_pair('LISTENING.  You will hear one kana.  Type it in romaji (a, ka, shi ...).',
                          '聞き取り：かなを一つ言います。ローマ字で書いてください。')
@@ -6233,6 +6307,10 @@ enddefine;
 define lp_goal_outside(c) -> yes;
     lvars c, chs = lp_goal_channels(lp_goal()), yes = false;
     returnunless(chs);
+    ;;; HEARING NUMBERS IS FOR EVERY GOAL.  A reader still has to catch a
+    ;;; price, a platform and a time said aloud; the owner decided it
+    ;;; must be mastered (docs/langpop-business-and-counting.md).
+    returnif(prolog_complexterm(c) and prolog_functor(c) == "counting");
     not(member(lp_crit_channel(c), chs)) -> yes;
 enddefine;
 
@@ -7279,6 +7357,12 @@ define lp_renderable(item, ch) -> yes;
     ;;; there renderable and askable are the same question.
     returnunless(ch == "hear")(lp_probeable(item, ch) -> yes);
     returnunless(lp_audio_loaded);
+    ;;; A number heard: its texts are written out in count.p, so there is
+    ;;; always something to say once the voice is there.
+    if lp_kind(item) == "counter" then
+        (lp_count_hear_part(item) /== false) -> yes;
+        return;
+    endif;
     ;;; A contrast has no written form of its own -- it is not a word --
     ;;; so it is asked through the two words it keeps apart, and what has
     ;;; to be sayable is them.
@@ -7332,6 +7416,12 @@ define lp_probe_breadth(item) -> n;
         ;;; many questions as its practice range has numbers, and a date
         ;;; sum has more than anyone will answer.
         if lp_counts(item) == "calendar" then 1000 -> n
+        elseif lp_count_hear_part(item) then
+            0 -> n;
+            lvars g;
+            for g in lp_count_hear_set(lp_count_hear_part(item)) do
+                n + length(g) -> n
+            endfor;
         elseif lp_count_known(lp_counts(item)) then
             lvars plo, phi;
             lp_count_practice(lp_counts(item)) -> (plo, phi);
@@ -8412,9 +8502,15 @@ define lp_choose_hear() -> best;
     lvars best = false, i, b, a, bb = false, ba = false, fresh,
           pool = lp_hear_plan(), e, last = false, rest;
     if lp_hear_words_only then
-        ;;; and a phrase, which no criterion counts and a trip is made of
+        ;;; and a phrase, which no criterion counts and a trip is made of,
+        ;;; and a number heard, which counting(Part) does.  "counting"
+        ;;; is that last alone: a reader's goal sets listening aside but
+        ;;; not numbers by ear (lp_goal_outside).
         [% for i in pool do
-               if lp_kind(i) == "word" or lp_kind(i) == "phrase" then i endif
+               if lp_kind(i) == "counter"
+               or (lp_hear_words_only /== "counting"
+                   and (lp_kind(i) == "word" or lp_kind(i) == "phrase"))
+               then i endif
            endfor %] -> pool;
     endif;
     ;;; NOT TWO CONTRASTS RUNNING, when there is a word waiting.  Weakest
@@ -8554,8 +8650,9 @@ define lp_next();
     ;;; 2,694th answer of 3,000 instead of the first thousand.  So a word
     ;;; already read waits for nothing; a kana by ear keeps its place
     ;;; after the reviews, below.
-    if (lp_asked_n + 1) mod lp_hear_every_words() == 0 and not(lp_goal_outside_hear()) then
-        dlocal lp_hear_words_only = true;
+    if (lp_asked_n + 1) mod lp_hear_every_words() == 0 then
+        dlocal lp_hear_words_only =
+            if lp_goal_outside_hear() then "counting" else true endif;
         lp_choose_hear() -> hitem;
         false -> lp_hear_words_only;
         if hitem then lp_drill(hitem, "hear").erase; return endif;

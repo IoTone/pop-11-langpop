@@ -419,4 +419,42 @@ endfor;
 check('every date sum is right, by the calendar', bad, []);
 check_true('and many different things are asked', length(kinds_seen) >= 30);
 
+
+;;; ------------------------------------------------------- hearing
+check('four parts, one requirement each', lp_count_parts(),
+      [numbers times dates lengths]);
+check('a number by digits, with its counter, with commas',
+      lp_count_digit_answers(1500, '円'), ['1,500円' '1500' '1500円' '1,500']);
+check('shown with its counter, so a wrong answer reads 7つ',
+      hd(lp_count_digit_answers(7, 'つ')), '7つ');
+check('a time on the clock and in kanji',
+      lp_count_time_answers(9, 30, false), ['9:30' '09:30' '9時30分' '9時半']);
+check_true('a pm time also on the 24-hour clock',
+           member('15:00', lp_count_time_answers(3, 0, "pm")) /== false);
+check_true('and 12 am is 0:00',
+           member('0:00', lp_count_time_answers(12, 0, "am")) /== false);
+check('a date as month/day', lp_count_date_answers(4, 20),
+      ['4/20' '04/20' '4月20日']);
+check('every day of a leap year is a date to hear',
+      length(hd(lp_count_hear_set("dates"))), 366);
+check('a group per counter for numbers', length(lp_count_hear_set("numbers")), 7);
+check('and for lengths', length(lp_count_hear_set("lengths")), 7);
+lvars hs, hseen = [], he;
+for hs from 0 to 6 do
+    lp_count_hear_pick("numbers", hs) -> he;
+    hseen <> [% he(1) %] -> hseen;
+endfor;
+check('seven seeds in a row, seven different things said',
+      length(lp_count_uniq(hseen)), 7);
+lvars ht, hbad = [];
+for ht in lp_count_hear_texts() do
+    unless isstring(ht) and datalength(ht) > 0 and ht(1) == 16:E3 then
+        hbad <> [^ht] -> hbad
+    endunless;
+endfor;
+check('everything said is kana', hbad, []);
+check('full-width digits are digits', lp_count_fold('１，５００円'), '1,500円');
+check('and a full-width time and date', lp_count_fold('９：３０ ４／２０'), '9:30 4/20');
+check('kana is left alone', lp_count_fold('くじ'), 'くじ');
+
 test_summary();

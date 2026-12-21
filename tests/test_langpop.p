@@ -316,12 +316,12 @@ check('its task line', lp_task_line("c_calendar", "read", "type", cn_p),
       'DATES.  Work out the date.  Type the day of the month as a number.');
 check('a counter has as many questions as numbers', lp_probe_breadth("c_fun"), 59);
 check('after a date sum, the day is said in kana',
-      lp_count_said("c_calendar", cn_sh, cn_a, cn_o),
+      lp_count_said("c_calendar", cn_sh, cn_a, cn_o, cn_p),
       lp_count_read(strnumber(hd(cn_a)), "nichi"));
 lp_question("c_fun", "read") -> (cn_sh, cn_p, cn_a, cn_o);
 check('after a reading, the right reading is said',
-      lp_count_said("c_fun", cn_sh, cn_a, cn_o), lp_count_read(cn_number(cn_p), "fun"));
-check_false('anything else has its own audio', lp_count_said("hi_a", "type", ['a'], []));
+      lp_count_said("c_fun", cn_sh, cn_a, cn_o, cn_p), lp_count_read(cn_number(cn_p), "fun"));
+check_false('anything else has its own audio', lp_count_said("hi_a", "type", ['a'], [], 'あ'));
 "preschool" -> lp_level;
 
 ;;; A probe-carrying skill is NOT a roll-up: mora_count must still be
@@ -1905,6 +1905,9 @@ for i in lp_items do
     lp_question(i, lp_primary(i)) -> (sh0, , , );
     nextunless(sh0 == "none");
     if member(lp_kind(i), [skill pattern sound]) then
+    ;;; a number heard, which like a sound has no reading question and
+    ;;; is asked only where a voice has recorded it
+    elseif lp_kind(i) == "counter" and lp_count_hear_part(i) then
     elseif kana_only_word(i) then kanaonly <> [^i] -> kanaonly
     else wrong <> [^i] -> wrong
     endif;

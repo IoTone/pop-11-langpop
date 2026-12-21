@@ -1098,6 +1098,30 @@ define lp_audio_level(level, rate) -> (made, cached, skipped);
         else cached + 1 -> cached;
         endif;
     endfor;
+    ;;; NUMBERS HEARD (count.p): about eleven hundred things to say, for
+    ;;; the four listening items of graph/ja/counting.pl, made with the
+    ;;; level that holds them.  Named `count` and keyed by the text, so
+    ;;; one recording serves every question that says it.  Only the
+    ;;; normal rate: lp_count_hear_question asks for nothing else.
+    lvars any_hear = false, t;
+    for i in lp_items do
+        if lp_ilevel(i) == level and lp_ilang(i) == lp_lang
+        and lp_kind(i) == "counter" and lp_count_hear_part(i) then
+            true -> any_hear
+        endif;
+    endfor;
+    if any_hear and (not(rate) or rate == "normal") then
+        for t in lp_count_hear_texts() do
+            lp_audio_make_of('count', t, "ja", "normal", false) -> (path, did, why);
+            if why then
+                skipped <> [[% consword('count:' <> t), consword(why) %]] -> skipped;
+                ;;; no voice, or a voice that fails: the rest would too
+                quitif(why = 'no_voice');
+            elseif did then made + 1 -> made;
+            else cached + 1 -> cached;
+            endif;
+        endfor;
+    endif;
 enddefine;
 
 ;;; ------------------------------------------------ what nothing plays
@@ -1188,6 +1212,13 @@ define lp_audio_stale(lang) -> (stale, kept);
             endif;
         endfor;
     endfor;
+    ;;; and every number a counting question can say (count.p)
+    if lang == "ja" then
+        for w in lp_count_hear_texts() do
+            lp_audio_name_of('count', w, lang, "normal") -> (p, why);
+            note(p);
+        endfor;
+    endif;
     for f in lp_dir_files(dir) do
         lp_audio_stem(f) -> stem;
         nextunless(stem);

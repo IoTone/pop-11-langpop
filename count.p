@@ -599,3 +599,177 @@ define lp_count_calendar(seed) -> (prompt, answers, day);
 enddefine;
 
 define lp_count_weekday_names() -> v; lvars v = WEEKDAYS; enddefine;
+
+;;; ------------------------------------------------- hearing a number
+;;; HEAR IT, TYPE IT.  The plan's step 3: a number is played and the
+;;; student types it -- in digits, as a time (9:30) or as a date (4/20)
+;;; -- because on a trip the number you have to understand is the one
+;;; somebody says.  Four parts, each one requirement on the ladder:
+;;;
+;;;   numbers   counts and prices: 3人, 1500円, 9つ, 3番線
+;;;   times     the clock, with ごぜん and ごご: 9:30, 3:15 pm
+;;;   dates     month and day: 4/20
+;;;   lengths   how long: 3時間, 15分, 2週間, 6か月
+;;;
+;;; Each part is a fixed SET of things to say, written out here once:
+;;; the deploy records every one (lp_count_hear_texts) and a question
+;;; picks one whose recording is on disk.  The same list for both, so a
+;;; question can never ask for a recording nobody made.
+;;;
+;;; The answers are generous about form and strict about the number:
+;;; 1500, 1,500, 1500円; 9:30, 09:30, 9時30分, 9時半; 4/20, 04/20,
+;;; 4月20日.  A pm time is also accepted on the 24-hour clock.
+lconstant
+    HEAR_NUMBERS = [en nin mai tsu sai kai bansen],
+    HEAR_LENGTHS = [jikan fun nichi_days nichikan shuukan kagetsu nen],
+    TIME_MINUTES = [0 5 10 15 20 30 40 45 50 3 6 8];
+
+define lp_count_parts() -> l; lvars l = [numbers times dates lengths]; enddefine;
+
+define lp_count_two(n) -> s;
+    lvars n, s = (if n < 10 then '0' else '' endif) <> (n sys_>< '');
+enddefine;
+
+;;; 1500 -> '1,500'
+define lp_count_commas(n) -> s;
+    lvars n, s = n sys_>< '', out = '', i, k = 0;
+    for i from datalength(s) by -1 to 1 do
+        if k > 0 and k mod 3 == 0 then ',' <> out -> out endif;
+        consstring(s(i), 1) <> out -> out;
+        k + 1 -> k;
+    endfor;
+    out -> s;
+enddefine;
+
+define lp_count_digit_answers(n, written) -> l;
+    lvars n, written, l, d = n sys_>< '';
+    ;;; first as it is shown after a wrong answer: 1,500円, 7つ, 3時間
+    lp_count_uniq([% lp_count_commas(n) <> written, d, d <> written,
+                     lp_count_commas(n) %]) -> l;
+enddefine;
+
+;;; Every way a time is written, for h and m as the clock shows them.
+define lp_count_time_answers(h, m, ampm) -> l;
+    lvars h, m, ampm, l, mm = lp_count_two(m), kanji, h24 = h;
+    if ampm == "pm" and h < 12 then h + 12 -> h24 endif;
+    if ampm == "am" and h == 12 then 0 -> h24 endif;
+    (h sys_>< '') <> '時' <> (if m == 0 then '' else (m sys_>< '') <> '分' endif) -> kanji;
+    lp_count_uniq([%
+        (h sys_>< '') <> ':' <> mm,
+        lp_count_two(h) <> ':' <> mm,
+        kanji,
+        if m == 30 then (h sys_>< '') <> '時半' endif,
+        if m == 0 then (h sys_>< ''), (h sys_>< '') <> '時' endif,
+        if ampm then
+            (h24 sys_>< '') <> ':' <> mm,
+            lp_count_two(h24) <> ':' <> mm,
+            (if ampm == "pm" then '午後' else '午前' endif) <> kanji,
+            (h sys_>< '') <> ':' <> mm <> (if ampm == "pm" then 'pm' else 'am' endif),
+        endif %]) -> l;
+enddefine;
+
+define lp_count_date_answers(mo, d) -> l;
+    lvars mo, d, l;
+    lp_count_uniq([% (mo sys_>< '') <> '/' <> (d sys_>< ''),
+                     lp_count_two(mo) <> '/' <> lp_count_two(d),
+                     (mo sys_>< '') <> '月' <> (d sys_>< '') <> '日' %]) -> l;
+enddefine;
+
+;;; Every price a question can ask: lp_count_price over a whole cycle
+;;; of its seed.
+define lp_count_prices() -> l;
+    lvars l = [], s, p;
+    for s from 0 to 839 do
+        lp_count_price(s) -> p;
+        unless member(p, l) then p :: l -> l endunless;
+    endfor;
+    syssort(l, nonop <) -> l;
+enddefine;
+
+;;; part -> list of GROUPS, each a list of {text answers}.  Numbers and
+;;; lengths have a group per counter, so a question rotates through the
+;;; counters instead of being mostly prices; times and dates are one.
+vars lp_count_hear_sets = newproperty([], 8, false, "perm");
+
+define lp_count_hear_set(part) -> groups;
+    lvars part, groups = lp_count_hear_sets(part), c, n, lo, hi, h, m, a, mo, d;
+    returnif(groups);
+    if part == "numbers" or part == "lengths" then
+        [% for c in (if part == "numbers" then HEAR_NUMBERS else HEAR_LENGTHS endif) do
+               lp_count_practice(c) -> (lo, hi);
+               [% for n in (if c == "en" then lp_count_prices()
+                            else [% for n from lo to hi do n endfor %] endif) do
+                      {% lp_count_read(n, c),
+                         lp_count_digit_answers(n, lp_count_written(c)) %}
+                  endfor %]
+           endfor %] -> groups;
+    elseif part == "times" then
+        [[% for h from 1 to 12 do
+                for m in TIME_MINUTES do
+                    {% hd(lp_count_time(h, m, false)), lp_count_time_answers(h, m, false) %}
+                endfor;
+                for a in [am pm] do
+                    for m in [0 30] do
+                        {% hd(lp_count_time(h, m, a)), lp_count_time_answers(h, m, a) %}
+                    endfor
+                endfor
+            endfor %]] -> groups;
+    elseif part == "dates" then
+        [[% for mo from 1 to 12 do
+                for d from 1 to lp_count_month_days(mo) do
+                    {% hd(lp_count_date(mo, d)), lp_count_date_answers(mo, d) %}
+                endfor
+            endfor %]] -> groups;
+    else
+        mishap('lp_count_hear_set: no such part', [^part]);
+    endif;
+    groups -> lp_count_hear_sets(part);
+enddefine;
+
+;;; The seed's choice from a part: {text answers}.
+define lp_count_hear_pick(part, seed) -> entry;
+    lvars part, seed, entry, groups = lp_count_hear_set(part), g, ng = length(groups);
+    groups((seed mod ng) + 1) -> g;
+    ;;; Spread: consecutive seeds land far apart, not on 1:00, 1:05, 1:10.
+    g((((seed div ng) * 7919 + 13) mod length(g)) + 1) -> entry;
+enddefine;
+
+;;; Everything any part says, once: what the deploy records.
+define lp_count_hear_texts() -> l;
+    lvars l = [], p, g, e, seen = newproperty([], 2048, false, "perm");
+    for p in lp_count_parts() do
+        for g in lp_count_hear_set(p) do
+            for e in g do
+                unless seen(consword(e(1))) then
+                    true -> seen(consword(e(1)));
+                    e(1) :: l -> l
+                endunless
+            endfor
+        endfor
+    endfor;
+    rev(l) -> l;
+enddefine;
+
+;;; Full-width digits, colon, slash and comma as their ASCII selves, so １５：３０
+;;; typed with a Japanese input method is 15:30.  Nothing else changes.
+define lp_count_fold(s) -> out;
+    lvars s, out, i = 1, n = datalength(s), b3;
+    returnunless(issubstring('\(16:EF)', s))(s -> out);
+    consstring(#|
+        while i <= n do
+            if s(i) == 16:EF and i + 2 <= n and s(i + 1) == 16:BC
+            and s(i + 2) >= 16:90 and s(i + 2) <= 16:9A then
+                ;;; ０-９ are EF BC 90-99, ： is EF BC 9A
+                if s(i + 2) == 16:9A then `:` else s(i + 2) - 16:90 + `0` endif;
+                i + 3 -> i;
+            elseif s(i) == 16:EF and i + 2 <= n and s(i + 1) == 16:BC
+            and s(i + 2) == 16:8F then
+                `/`; i + 3 -> i;                 ;;; ／
+            elseif s(i) == 16:EF and i + 2 <= n and s(i + 1) == 16:BC
+            and s(i + 2) == 16:8C then
+                `,`; i + 3 -> i;                 ;;; ，
+            else
+                s(i); i + 1 -> i;
+            endif
+        endwhile |#) -> out;
+enddefine;

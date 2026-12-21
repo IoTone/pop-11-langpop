@@ -1689,5 +1689,108 @@ lp_voices_load();
 lp_audio_clean(true);
 check_true('with no voice at all, nothing is touched', sys_file_exists(newp));
 
+;;; ------------------------------------------------------- numbers heard
+;;; The four listening items of graph/ja/counting.pl.  Nothing is asked
+;;; until a recording is on disk, then it is played and typed.
+lp_write_file(lp_audio_conf_path(),
+    '{"ja": {"cmd": "cp %i %o", "voice": "jf_alpha", "model": "stub-1"}}');
+lp_voices_load();
+"ja" -> lp_lang;
+check('a number heard is asked on hearing alone',
+      lp_channels("c_hear_times"), [hear]);
+check('a counter that is read stays read', lp_channels("c_fun"), [read]);
+lvars csh, cpr, cans, copt;
+lp_question("c_hear_times", "hear") -> (csh, cpr, cans, copt);
+check('with nothing recorded, nothing is asked', csh, "none");
+check_true('though it is renderable, so the audit says to record it',
+           lp_renderable("c_hear_times", "hear"));
+
+lvars ce, cmade = 0;
+for ce in hd(lp_count_hear_set("times")) do
+    lp_audio_make_of('count', ce(1), "ja", "normal", false) -> (path, made, why);
+    if made then cmade + 1 -> cmade endif;
+endfor;
+check_true('the times are recorded', cmade > 150);
+lp_question("c_hear_times", "hear") -> (csh, cpr, cans, copt);
+check('then it is a listening question', csh, "listen");
+check_true('played from a recording on disk', sys_file_exists(cpr));
+check_true('and answered as a clock time',
+           issubstring(':', hd(cans)) /== false);
+lvars csaid = lp_count_said("c_hear_times", csh, cans, copt, cpr);
+check_true('after the answer, what was said is shown in kana',
+           isstring(csaid) and csaid(1) == 16:E3);
+lvars cwant = false;
+for ce in hd(lp_count_hear_set("times")) do
+    if ce(2) = cans then ce(1) -> cwant endif;
+endfor;
+check('and it is the reading of the time asked', csaid, cwant);
+;;; Marking is member(lp_norm(typed), answers), so an answer that is not
+;;; its own normal form could never be typed.
+lvars cpart, cg, cnot = [], ca;
+for cpart in lp_count_parts() do
+    for cg in lp_count_hear_set(cpart) do
+        for ce in cg do
+            for ca in ce(2) do
+                unless lp_norm(ca) = ca then cnot <> [^ca] -> cnot endunless
+            endfor
+        endfor
+    endfor
+endfor;
+check('every accepted answer can be typed as it stands', cnot, []);
+check('a time typed with a Japanese input method is the same time',
+      lp_norm('１５：３０'), '15:30');
+check_false('and a wrong number is a mistake, not a typo',
+            lp_slip('9:31', ['9:30']));
+check_true('a word one letter out is still a typo', lp_slip('nekko', ['neko']));
+lvars ctask = lp_task_line("c_hear_times", "hear", "listen", cpr);
+check_true('the task says it is a time and how to write it',
+           issubstring('9:30', ctask) /== false);
+
+;;; IN THE PLAN once the counters it draws on are read: 時 and 分.
+"n5" -> lp_level;
+check_false('not before the clock is read',
+            member("c_hear_times", lp_hear_plan()));
+0.95 -> lp_beliefs(lp_bkey(lp_user, "c_ji", "read"));
+0.95 -> lp_beliefs(lp_bkey(lp_user, "c_fun", "read"));
+check_true('then it is listening to do',
+           member("c_hear_times", lp_hear_plan()) /== false);
+;;; And on the rung, for every goal: a reader still has to catch a time.
+lvars crow, cfound = false;
+for crow in lp_status_rows() do
+    if crow(1) = 'counting(times)' then crow -> cfound endif;
+endfor;
+check_true('counting(times) is a requirement of N5', cfound /== false);
+check('measured, now a voice can ask it', cfound(2), "measured");
+check_false('and not set aside by a goal', cfound(10));
+lvars cgoal = lp_goals(lp_lang), cvoc = false;
+"reading" -> lp_goals(lp_lang);
+for crow in lp_status_rows() do
+    if crow(1) = 'counting(times)' then crow -> cfound endif;
+    if crow(1) = 'vocabulary(800, hear)' then crow -> cvoc endif;
+endfor;
+check_false('not even a reader\'s', cfound(10));
+check_true('though words by ear are', cvoc and cvoc(10));
+cgoal -> lp_goals(lp_lang);
+0 -> lp_beliefs(lp_bkey(lp_user, "c_ji", "read"));
+0 -> lp_beliefs(lp_bkey(lp_user, "c_fun", "read"));
+"preschool" -> lp_level;
+
+;;; The dates have no recordings here, and the other parts neither: each
+;;; is asked only once its own are made.
+lp_question("c_hear_dates", "hear") -> (csh, cpr, cans, copt);
+check('a part with none recorded is still not asked', csh, "none");
+
+;;; The deploy records every one with the level that holds them, and a
+;;; clean keeps them.
+lvars cstale, ckept;
+lp_audio_stale("ja") -> (cstale, ckept);
+lvars cf, cbad = false;
+for cf in cstale do
+    if issubstring('/count-', cf) then true -> cbad endif;
+endfor;
+check_false('no number recording is stale', cbad);
+check('every text is said once, whichever part says it',
+      length(lp_count_hear_texts()), 1109);
+
 sysobey('rm -rf ' <> tmpdir);
 test_summary();
