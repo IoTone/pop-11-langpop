@@ -1746,6 +1746,15 @@ lvars ctask = lp_task_line("c_hear_times", "hear", "listen", cpr);
 check_true('the task says it is a time and how to write it',
            issubstring('9:30', ctask) /== false);
 
+;;; BY TOPIC, for somebody who has read none of it: a round to hear.
+lvars cr = lp_count_round("times", true, 10, 5), crq, crp = [];
+for crq in cr do
+    if crq(1) == "c_hear_times" and crq(2) == "hear" and crq(3) == "listen"
+    and sys_file_exists(crq(4)) then crq(4) :: crp -> crp endif
+endfor;
+check('ten different times to hear', length(lp_count_uniq(crp)), 10);
+check('and none where nothing is recorded', lp_count_round("dates", true, 10, 5), []);
+check('nor a sum to hear', lp_count_round("calendar", true, 10, 5), []);
 ;;; IN THE PLAN once the counters it draws on are read: 時 and 分.
 "n5" -> lp_level;
 check_false('not before the clock is read',
@@ -1790,7 +1799,7 @@ for cf in cstale do
 endfor;
 check_false('no number recording is stale', cbad);
 check('every text is said once, whichever part says it',
-      length(lp_count_hear_texts()), 1109);
+      length(lp_count_hear_texts()), 1156);
 
 sysobey('rm -rf ' <> tmpdir);
 test_summary();

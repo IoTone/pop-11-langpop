@@ -926,6 +926,7 @@ define lp_m_answer(msg) -> res;
     endif;
     lp_q_out(s);
     lp_save();
+    lvars said = lp_count_said(item, shape, answer, options, prompt);
     jsonrpc_obj([% 'item', lp_jkey(item),
                    ;;; A round's question says how the round stands, and
                    ;;; the last one carries the summary.
@@ -967,7 +968,8 @@ define lp_m_answer(msg) -> res;
                    ;;; was asked is a number with it -- さんぷん, or the day
                    ;;; a date sum came to.  null for everything else, which
                    ;;; has audio.text.
-                   'say', lp_count_said(item, shape, answer, options, prompt) or json_null,
+                   'say', said or json_null,
+                   if said then 'say_romaji', lp_count_romaji(said) or json_null endif,
                    'mistook_for', if other then lp_jkey(other) else json_null endif,
                    ;;; the katakana whose beats they counted, so a client
                    ;;; can show the two side by side
@@ -1014,7 +1016,12 @@ enddefine;
 ;;; whatever it liked about.
 ;;;
 ;;;     {scenario say limit_ms todo size right late wrong skip
-;;;      right_times missed}
+;;;      right_times missed questions}
+;;;
+;;; `questions` is false for phrases.  In A NUMBERS ROUND it is the
+;;; questions still to ask (lp_count_round), beside `todo`: the same few
+;;; counters come round again with a different number each time, so the
+;;; item alone does not say what to ask.
 ;;;
 ;;; THE DEADLINE, AND WHAT IS TAKEN OFF IT.  A phone is not a terminal:
 ;;; the question takes time to arrive and to be drawn, and the answer
@@ -1039,13 +1046,26 @@ enddefine;
 lconstant SHOWN_CAP_MS = 1500;
 
 define lp_round_note(r, item, outcome, ms);
-    lvars r, item, outcome, ms;
+    lvars r, item, outcome, ms, q = false;
+    if r(12) and r(12) /== [] then hd(r(12)) -> q; tl(r(12)) -> r(12) endif;
     if r(4) /== [] and hd(r(4)) == item then tl(r(4)) -> r(4) endif;
     if outcome == "right" then r(6) + 1 -> r(6); r(10) <> [^ms] -> r(10)
     elseif outcome == "late" then r(7) + 1 -> r(7)
     elseif outcome == "skip" then r(9) + 1 -> r(9)
     else r(8) + 1 -> r(8) endif;
-    unless outcome == "right" then r(11) <> [^item] -> r(11) endunless;
+    unless outcome == "right" then r(11) <> [% q or item %] -> r(11) endunless;
+enddefine;
+
+;;; A number missed: what was shown (null when it was heard), what it
+;;; is, and how it is said, in kana and romaji.
+define lp_numbers_missed(q) -> o;
+    lvars q, o, (item, ch, shape, prompt, answer, options) = explode(q),
+          said = lp_count_said(item, shape, answer, options, prompt);
+    jsonrpc_obj([% 'item', lp_jkey(item),
+                   'cue', if shape == "type" then prompt else json_null endif,
+                   'text', if shape == "pick" then prompt else hd(answer) endif,
+                   'gloss', said or '',
+                   'romaji', lp_count_romaji(said) or json_null %]) -> o;
 enddefine;
 
 define lp_round_json(r) -> o;
@@ -1053,7 +1073,9 @@ define lp_round_json(r) -> o;
           l = syssort(r(10), nonop <), i, lo, hi;
     lp_phrase_defaults() -> (, , lo, hi);
     jsonrpc_obj([% 'scenario', if r(1) then lp_jkey(r(1)) else json_null endif,
-                   'direction', if r(2) == "reply" then 'reply'
+                   'numbers', r(12) and true,
+                   'direction', if r(12) then lp_jkey(r(2))
+                                elseif r(2) == "reply" then 'reply'
                                 elseif r(2) then 'say' else 'understand' endif,
                    'limit_ms', r(3) or json_null,
                    'size', r(5),
@@ -1066,6 +1088,7 @@ define lp_round_json(r) -> o;
                        'median_ms', if l == [] then json_null
                                     else l((length(l) + 1) div 2) endif,
                        'missed', lp_vec([% for i in r(11) do
+                           if isvector(i) then lp_numbers_missed(i); nextloop endif;
                            jsonrpc_obj([% 'item', lp_jkey(i),
                                           ;;; What it was the answer to,
                                           ;;; in a reply round.
@@ -1153,13 +1176,86 @@ define lp_m_phrases_start(msg) -> res;
                              else 'phrases.start: no phrases to practise here' endif) -> res;
         return;
     endif;
-    {% sit, say, limit, items, length(items), 0, 0, 0, 0, [], [] %} -> s(15);
+    {% sit, say, limit, items, length(items), 0, 0, 0, 0, [], [], false %} -> s(15);
+    false -> s(16);
+    jsonrpc_obj([% 'round', lp_round_json(s(15)) %]) -> res;
+enddefine;
+
+;;; ------------------------------------------------- numbers by topic
+;;; Counting, prices, times and dates without the course: any level, no
+;;; kana asked for first, nothing scored.
+;;;
+;;;     langpop/numbers        the topics, and how each can be asked
+;;;     langpop/numbers.chart  a topic's chart, to study before a round
+;;;     langpop/numbers.start  choose topic and direction: read or listen
+;;;     langpop/phrases.next   the next question, as for any round
+define lp_m_numbers(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), t, size;
+    returnif(lp_is_err(s))(s -> res);
+    lp_phrase_defaults() -> (size, , , );
+    jsonrpc_obj([% 'round_size', size,
+                   'topics', lp_vec([% if lp_lang == "ja" then
+                       for t in lp_count_topics() do
+                           jsonrpc_obj([% 'name', lp_jkey(t),
+                                          'read', true,
+                                          ;;; one recording is enough to ask
+                                          'listen', lp_count_round(t, true, 1, 0) /== [] %])
+                       endfor endif %]) %]) -> res;
+enddefine;
+
+;;; The topic asked for, or an error.
+define lp_numbers_topic(msg, who) -> (topic, err);
+    lvars msg, who, topic = lp_param(msg, 'topic'), err = false;
+    if isstring(topic) then consword(lp_lower(topic)) -> topic endif;
+    unless lp_lang == "ja" and member(topic, lp_count_topics()) then
+        lp_err(LP_E_PARAMS, who <> ': no topic "' <> (topic sys_>< '')
+               <> '" for ' <> (lp_lang sys_>< '')) -> err
+    endunless;
+enddefine;
+
+define lp_m_numbers_chart(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), topic, err, g, w, path, why;
+    returnif(lp_is_err(s))(s -> res);
+    lp_numbers_topic(msg, 'numbers.chart') -> (topic, err);
+    returnif(err)(err -> res);
+    jsonrpc_obj([% 'topic', lp_jkey(topic),
+        'groups', lp_vec([% for g in lp_count_chart(topic) do
+            jsonrpc_obj([% 'name', lp_jkey(g(1)),
+                'rows', lp_vec([% for w in g(2) do
+                    lp_audio_path_of('count', w(2), "ja", "normal") -> (path, why);
+                    jsonrpc_obj([% 'shown', w(1), 'kana', w(2),
+                                   'romaji', lp_count_romaji(w(2)) or json_null,
+                                   'changed', w(3),
+                                   'audio', if why then json_null else path endif %])
+                    endfor %]) %])
+            endfor %]) %]) -> res;
+enddefine;
+
+define lp_m_numbers_start(msg) -> res;
+    lvars msg, res, s = lp_need_session(msg), topic, err,
+          dir = lp_param(msg, 'direction'), qs, q, size;
+    returnif(lp_is_err(s))(s -> res);
+    lp_numbers_topic(msg, 'numbers.start') -> (topic, err);
+    returnif(err)(err -> res);
+    unless dir = 'read' or dir = 'listen' then
+        lp_err(LP_E_PARAMS, 'numbers.start: direction is read or listen') -> res;
+        return;
+    endunless;
+    lp_phrase_defaults() -> (size, , , );
+    ;;; seeded by the clock: a round again is different numbers
+    lp_count_round(topic, dir = 'listen', size, lp_now_ms() mod 1000003) -> qs;
+    if qs == [] then
+        lp_err(LP_E_UNBUILT, 'numbers.start: nothing recorded to listen to here') -> res;
+        return;
+    endif;
+    {% topic, consword(dir), false, [% for q in qs do q(1) endfor %], length(qs),
+       0, 0, 0, 0, [], [], qs %} -> s(15);
     false -> s(16);
     jsonrpc_obj([% 'round', lp_round_json(s(15)) %]) -> res;
 enddefine;
 
 define lp_m_phrases_next(msg) -> res;
-    lvars msg, res, s = lp_need_session(msg), r, item,
+    lvars msg, res, s = lp_need_session(msg), r, item, ch = "read",
           shape, prompt, answer, options;
     returnif(lp_is_err(s))(s -> res);
     s(15) -> r;
@@ -1186,21 +1282,30 @@ define lp_m_phrases_next(msg) -> res;
     endif;
     hd(r(4)) -> item;
     dlocal lp_phrase_say = r(2);
-    lp_question(item, "read") -> (shape, prompt, answer, options);
+    if r(12) then
+        explode(hd(r(12))) -> (item, ch, shape, prompt, answer, options)
+    else
+        lp_question(item, "read") -> (shape, prompt, answer, options)
+    endif;
     item -> s(3);
     lp_now_ms() -> s(4);
-    "read" -> s(9);
+    ch -> s(9);
     "practice" -> s(10);
     {% shape, prompt, answer, options %} -> s(11);
     if r(3) then {% r(3), false %} else false endif -> s(16);
     jsonrpc_obj([% 'item', lp_jkey(item),
                    'shape', lp_jkey(shape),
-                   'prompt', lp_jkey(prompt),
-                   'audio', json_null,
-                   'channel', 'read',
+                   ;;; a number heard: the path goes in `audio`, as in next
+                   'prompt', if ch == "hear" then json_null else lp_jkey(prompt) endif,
+                   'audio', if ch == "hear" then prompt else json_null endif,
+                   'channel', lp_jkey(ch),
                    'options', lp_vec([% lvars o; for o in options do lp_jkey(o) endfor %]),
+                   if r(12) then
+                       'options_romaji', lp_vec([% for o in options do
+                           lp_count_romaji(o) or json_null endfor %])
+                   endif,
                    'kind', lp_jkey(lp_kind(item)),
-                   'task', lp_task_line(item, "read", shape, prompt) or json_null,
+                   'task', lp_task_line(item, ch, shape, prompt) or json_null,
                    'phase', 'practice',
                    'limit_ms', r(3) or json_null,
                    ;;; Said, so a client need not guess whether to send
@@ -2159,6 +2264,9 @@ lconstant METHODS = [
     ['langpop/phrases'       ^lp_m_phrases]
     ['langpop/phrases.start' ^lp_m_phrases_start]
     ['langpop/phrases.next'  ^lp_m_phrases_next]
+    ['langpop/numbers'       ^lp_m_numbers]
+    ['langpop/numbers.chart' ^lp_m_numbers_chart]
+    ['langpop/numbers.start' ^lp_m_numbers_start]
     ['langpop/shown'         ^lp_m_shown]
     ['langpop/explain'       ^lp_m_explain]
     ['langpop/status'        ^lp_m_status]

@@ -453,6 +453,41 @@ for ht in lp_count_hear_texts() do
     endunless;
 endfor;
 check('everything said is kana', hbad, []);
+;;; By topic, for practice without the course.
+lvars tp, tg, tr, tbad = [];
+for tp in lp_count_topics() do
+    if lp_count_topic_reads(tp) == [] then tp :: tbad -> tbad endif;
+    if lp_count_chart(tp) == [] then tp :: tbad -> tbad endif;
+    for tg in lp_count_chart(tp) do
+        for tr in tg(2) do
+            unless isstring(tr(1)) and isstring(tr(2)) and tr(2)(1) == 16:E3
+            and member(tr(2), lp_count_hear_texts()) and isboolean(tr(3)) then
+                tr :: tbad -> tbad
+            endunless
+        endfor
+    endfor
+endfor;
+check('every topic has questions and a chart, all of it recorded', tbad, []);
+define chart_row(topic, shown) -> r;
+    lvars topic, shown, r = false, g, x;
+    for g in lp_count_chart(topic) do
+        for x in g(2) do if x(1) = shown then x -> r; return endif endfor
+    endfor;
+enddefine;
+check('300円 is marked as changed', chart_row("prices", '300円'),
+      {'300円' 'さんびゃくえん' ^true});
+check('200円 is not', chart_row("prices", '200円')(3), false);
+check('4時 is よじ, and changed', chart_row("times", '4時'), {'4時' 'よじ' ^true});
+check('the days of the week are on the date chart',
+      chart_row("calendar", 'Friday')(2), 'きんようび');
+lvars tpart, tgroups;
+lp_count_topic_hears("prices") -> (tpart, tgroups);
+check('listening to prices is prices and nothing else',
+      {% tpart, length(tgroups), hd(hd(hd(tgroups)(1)(2) :: [])) /== [] %},
+      {numbers 1 ^true});
+lp_count_topic_hears("calendar") -> (tpart, );
+check('working out a date is not heard', tpart, false);
+
 check('full-width digits are digits', lp_count_fold('１，５００円'), '1,500円');
 check('and a full-width time and date', lp_count_fold('９：３０ ４／２０'), '9:30 4/20');
 check('kana is left alone', lp_count_fold('くじ'), 'くじ');

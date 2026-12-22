@@ -300,6 +300,15 @@ card.
    the answer the reading is shown, taken from the recording's sidecar
    so it is never sent with the question. The server's answer box
    already takes all of these; Learn gained one line, "What was said:".
+   **Added 2026-12-22, practice by topic at any level.** Counting starts
+   in the course at N5, after hiragana, which is too late for somebody
+   moving to Japan. "Choose a situation" on Phrases now offers six topics
+   (things and people, prices, times, dates, lengths, weekdays and date
+   sums). Each has a chart (kana, romaji, ★ where the rule bends, a
+   recording) and unscored rounds of ten, by ear or by eye. Listening
+   needs no kana; reading shows romaji beside the kana. Protocol:
+   `langpop/numbers`, `numbers.chart`, `numbers.start`, then
+   `phrases.next`. The charts add 47 recordings: 1,156 in all.
 4. **Business goal:** the fifth goal, phrase lists tied to a goal, and
    business.pl. *Reviewer: checks the phrases.*
 5. **Register, keigo and insider/outsider questions**; the card note.

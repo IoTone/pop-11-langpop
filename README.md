@@ -2533,6 +2533,9 @@ shim. `--port N` for TCP, nothing for stdio.
 | `langpop/answer` | the judging, which stays on this side. In a timed phrase round `action: "timeout"` gives the question up as late |
 | `langpop/phrases` | the scenarios this language has phrases for, how many each holds and how many of those a `reply` round can ask, the round size, the default direction, and the default, least and most `limit_ms` |
 | `langpop/phrases.start` | begin a phrase round: `scenario` (none: all of them), `direction` (`say`, `understand` or `reply`), `limit_ms` (none: no clock). The server picks the phrases and keeps the score |
+| `langpop/numbers` | Japanese only: the topics numbers can be practised by (things, prices, times, dates, lengths, calendar), at any level and unscored, and whether each can be listened to |
+| `langpop/numbers.chart` | a `topic`'s chart to study first: each number with its reading in kana and romaji, `changed` where the rule bends, and its recording |
+| `langpop/numbers.start` | begin a numbers round: `topic`, `direction` (`read` or `listen`). Up to ten different questions, asked with `langpop/phrases.next` |
 | `langpop/phrases.next` | the next question of the round, with its `limit_ms` and `acknowledge: true` when it has a clock; `item: null` and the summary in `round` when the round is over |
 | `langpop/shown` | "the question is on the screen now": the server credits the delay it measured since it sent the question, up to 1.5 s, once per question |
 | `langpop/explain` | the derivation: prerequisites, provenance, belief |

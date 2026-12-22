@@ -131,7 +131,7 @@ vars procedure (
     lp_lower, lp_edit, lp_level_index, lp_asked, lp_learner_lang,
     lp_question, lp_place_seen, lp_place_levels, lp_renderable,
     lp_probeable, lp_askable_here, lp_secs, lp_load_audio, lp_show_sheet,
-    lp_langs, lp_drillable_on, lp_count_hear_part,
+    lp_langs, lp_drillable_on, lp_count_hear_part, lp_item_salt,
     ;;; audio.p
     lp_audio_ready, lp_audio_slug, lp_audio_path_of, lp_audio_path,
     lp_audio_play_bg, lp_audio_play, lp_audio_text, lp_recorder,
@@ -3932,20 +3932,26 @@ enddefine;
 ;;; the key, and さんぷん is one file whichever question says it.
 lconstant COUNT_AUDIO = 'count';
 
-define lp_count_hear_question(item) -> (shape, prompt, answer, options);
-    lvars item, shape, prompt, answer, options, part = lp_count_hear_part(item),
-          seed, k, e, path, why;
+define lp_count_hear_at(groups, seed) -> (shape, prompt, answer, options);
+    lvars groups, seed, shape, prompt, answer, options, k, e, path, why;
     ("none", '', [], []) -> (shape, prompt, answer, options);
-    returnunless(part);
-    lp_asked(item) * 7 + lp_item_salt(item) -> seed;
+    returnif(groups == []);
     for k from 0 to 80 do
-        lp_count_hear_pick(part, seed + k * 11) -> e;
+        lp_count_hear_from(groups, seed + k * 11) -> e;
         lp_audio_path_of(COUNT_AUDIO, e(1), "ja", "normal") -> (path, why);
         unless why then
             ("listen", path, e(2), []) -> (shape, prompt, answer, options);
             return;
         endunless;
     endfor;
+enddefine;
+
+define lp_count_hear_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, part = lp_count_hear_part(item);
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(part);
+    lp_count_hear_at(lp_count_hear_set(part), lp_asked(item) * 7 + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
 enddefine;
 
 define lp_hear_question(item) -> (shape, prompt, answer, options);
@@ -4381,12 +4387,10 @@ enddefine;
 ;;;
 ;;; The calendar item asks a date sum instead: today in numbers, a day
 ;;; in words (さらいしゅうの きんようび), the day of the month typed.
-define lp_count_question(item) -> (shape, prompt, answer, options);
-    lvars item, shape, prompt, answer, options, c = lp_counts(item),
-          seed, n, key, wrong, pos, i, out = [], want;
+define lp_count_question_at(c, seed) -> (shape, prompt, answer, options);
+    lvars c, seed, shape, prompt, answer, options,
+          n, key, wrong, pos, i, out = [], want;
     ("none", '', [], []) -> (shape, prompt, answer, options);
-    returnunless(c);
-    lp_asked(item) * 7 + lp_item_salt(item) -> seed;
     if c == "calendar" then
         lvars ans;
         lp_count_calendar(seed) -> (prompt, ans, );
@@ -4411,6 +4415,64 @@ define lp_count_question(item) -> (shape, prompt, answer, options);
     endif;
     ("pick", prompt, [% pos sys_>< '' %], out)
         -> (shape, prompt, answer, options);
+enddefine;
+
+define lp_count_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, c = lp_counts(item);
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(c);
+    lp_count_question_at(c, lp_asked(item) * 7 + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; A number's reading in romaji, for somebody who cannot read kana yet.
+;;; An apostrophe where ん meets a vowel: さんえん is san'en, not sa-nen.
+define lp_count_romaji(kana) -> out;
+    lvars kana, out = '', v, i, piece;
+    returnunless(isstring(kana))(false -> out);
+    for v in ['あ' 'い' 'う' 'え' 'お' 'や' 'ゆ' 'よ'] do
+        lp_subst(kana, 'ん' <> v, 'ん|' <> v) -> kana
+    endfor;
+    until kana = '' do
+        if locchar(`|`, 1, kana) ->> i then
+            (substring(1, i - 1, kana), allbutfirst(i, kana)) -> (piece, kana)
+        else (kana, '') -> (piece, kana) endif;
+        lp_romaji(piece) -> piece;
+        returnunless(piece)(false -> out);
+        if out = '' then piece else out <> '\'' <> piece endif -> out;
+    enduntil;
+enddefine;
+
+;;; A NUMBERS ROUND: up to n different questions on a topic, read or
+;;; heard, as {item channel shape prompt answer options}.  Made all at
+;;; once, so that no two are the same and asking again is the same
+;;; question.  Fewer than n where fewer are recorded, [] where none is.
+define lp_count_round(topic, hear, n, seed) -> out;
+    lvars topic, hear, n, seed, out = [], seen = [], k, c, i, cs, item,
+          part, groups, shape, prompt, answer, options;
+    lp_count_topic_reads(topic) -> cs;
+    lp_count_topic_hears(topic) -> (part, groups);
+    returnif(cs == [] or (hear and not(part)));
+    for k from 0 to n * 12 do
+        quitif(length(out) >= n);
+        if hear then
+            lp_count_hear_at(groups, seed + k) -> (shape, prompt, answer, options);
+            "hear_" <> part -> c;
+        else
+            cs((k mod length(cs)) + 1) -> c;
+            lp_count_question_at(c, seed + k * 7 + k div length(cs))
+                -> (shape, prompt, answer, options);
+        endif;
+        nextif(shape == "none" or member(prompt, seen));
+        false -> item;
+        for i in lp_items do
+            if lp_counts(i) == c then i -> item; quitloop endif
+        endfor;
+        nextunless(item);
+        prompt :: seen -> seen;
+        out <> [% {% item, if hear then "hear" else "read" endif,
+                     shape, prompt, answer, options %} %] -> out;
+    endfor;
 enddefine;
 
 ;;; The reading to say once a counter question is answered: the right

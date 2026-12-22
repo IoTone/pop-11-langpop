@@ -726,17 +726,117 @@ define lp_count_hear_set(part) -> groups;
     groups -> lp_count_hear_sets(part);
 enddefine;
 
-;;; The seed's choice from a part: {text answers}.
-define lp_count_hear_pick(part, seed) -> entry;
-    lvars part, seed, entry, groups = lp_count_hear_set(part), g, ng = length(groups);
+;;; The seed's choice from a list of groups: {text answers}.
+define lp_count_hear_from(groups, seed) -> entry;
+    lvars groups, seed, entry, g, ng = length(groups);
     groups((seed mod ng) + 1) -> g;
     ;;; Spread: consecutive seeds land far apart, not on 1:00, 1:05, 1:10.
     g((((seed div ng) * 7919 + 13) mod length(g)) + 1) -> entry;
 enddefine;
 
-;;; Everything any part says, once: what the deploy records.
+;;; The seed's choice from a part.
+define lp_count_hear_pick(part, seed) -> entry;
+    lvars part, seed, entry = lp_count_hear_from(lp_count_hear_set(part), seed);
+enddefine;
+
+;;; ------------------------------------------------- practice by topic
+;;; COUNTING WITHOUT THE COURSE.  Somebody who moves to Japan next month
+;;; needs prices and times before they have finished the kana, so the
+;;; same questions can be had by topic, at any level, unscored: the
+;;; numbers round of server.p.  Six topics, each with
+;;;
+;;;     the counters it reads, the listening groups it plays, and a CHART
+;;;
+;;; The chart is there because nobody can be asked for ひとつ who has
+;;; never seen it.  Working out a date is read only.
+define lp_count_topics() -> l;
+    lvars l = [things prices times dates lengths calendar];
+enddefine;
+
+define lp_count_topic_reads(topic) -> l;
+    lvars topic, l;
+    if     topic == "things"   then [tsu nin mai sai kai bansen]
+    elseif topic == "prices"   then [en]
+    elseif topic == "times"    then [ji fun]
+    elseif topic == "dates"    then [nichi gatsu]
+    elseif topic == "lengths"  then [jikan nichi_days shuukan kagetsu nichikan nen]
+    elseif topic == "calendar" then [calendar]
+    else [] endif -> l;
+enddefine;
+
+;;; (part, groups), or (false, []) for a topic with nothing to hear.
+;;; Prices are the first group of the numbers and things are the rest.
+define lp_count_topic_hears(topic) -> (part, groups);
+    lvars topic, part = false, groups = [];
+    if     topic == "things"  then "numbers" -> part; tl(lp_count_hear_set(part)) -> groups
+    elseif topic == "prices"  then "numbers" -> part; [% hd(lp_count_hear_set(part)) %] -> groups
+    elseif topic == "times" or topic == "dates" or topic == "lengths" then
+        topic -> part; lp_count_hear_set(part) -> groups
+    endif;
+enddefine;
+
+lconstant CHART_WORDS =
+    [{'あした' 'tomorrow'} {'あさって' 'the day after tomorrow'}
+     {'きのう' 'yesterday'} {'おととい' 'the day before yesterday'}
+     {'みっかご' 'in three days'} {'こんしゅう' 'this week'}
+     {'らいしゅう' 'next week'} {'さらいしゅう' 'the week after next'}
+     {'せんしゅう' 'last week'} {'にしゅうかんご' 'in two weeks'}],
+    CHART_DAYS = ['Monday' 'Tuesday' 'Wednesday' 'Thursday' 'Friday'
+                  'Saturday' 'Sunday'];
+
+;;; A topic's chart: a list of {name rows}, name a counter, or number,
+;;; weekday or words; a row is {shown kana changed}, `changed` true where
+;;; the rule bends (さんびゃく, よじ, ついたち).
+define lp_count_chart(topic) -> groups;
+    lvars topic, groups, c, n, i, lo, hi, ns, w;
+    define lconstant rows(c, ns) -> l;
+        lvars c, ns, l, n;
+        [% for n in ns do
+               {% lp_count_show(n, c), lp_count_read(n, c),
+                  if c == "en" then member(n, [300 600 800 3000 8000]) /== false
+                  else lp_count_tricky(n, c) and true endif %}
+           endfor %] -> l;
+    enddefine;
+    if topic == "calendar" then
+        [% {% "weekday", [% for i from 1 to 7 do
+                  {% CHART_DAYS(i), lp_count_weekday_names()(i), false %} endfor %] %},
+           {% "words", [% for w in CHART_WORDS do {% w(2), w(1), false %} endfor %] %}
+        %] -> groups;
+        return;
+    endif;
+    [% if topic == "things" then
+           {% "number", [% for n in [1 2 3 4 5 6 7 8 9 10 100 1000 10000] do
+                 {% n sys_>< '', hd(lp_count_number(n)), false %} endfor %] %}
+       endif;
+       for c in lp_count_topic_reads(topic) do
+           if c == "en" then [100 200 300 400 500 600 700 800 900 1000 2000 3000
+                              4000 5000 6000 7000 8000 9000 10000]
+           elseif c == "fun" then [1 2 3 4 5 6 7 8 9 10 15 20 30 45]
+           else
+               lp_count_practice(c) -> (lo, hi);
+               unless c == "ji" or c == "gatsu" or c == "nichi" then
+                   min(hi, 10) -> hi
+               endunless;
+               [% for i from max(lo, 1) to hi do i endfor %]
+           endif -> ns;
+           {% c, rows(c, ns) %}
+       endfor %] -> groups;
+enddefine;
+
+;;; Everything any part or chart says, once: what the deploy records.
 define lp_count_hear_texts() -> l;
     lvars l = [], p, g, e, seen = newproperty([], 2048, false, "perm");
+    ;;; the charts first: they are what a beginner meets
+    for p in lp_count_topics() do
+        for g in lp_count_chart(p) do
+            for e in g(2) do
+                unless seen(consword(e(2))) then
+                    true -> seen(consword(e(2)));
+                    e(2) :: l -> l
+                endunless
+            endfor
+        endfor
+    endfor;
     for p in lp_count_parts() do
         for g in lp_count_hear_set(p) do
             for e in g do

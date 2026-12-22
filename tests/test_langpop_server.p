@@ -69,7 +69,7 @@ enddefine;
 ;;; ------------------------------------------------------------- the door
 check('ping', result('ping', false), 'pong');
 check_true('methods are listable',
-           length(result('langpop/methods', false)) == 27);
+           length(result('langpop/methods', false)) == 30);
 check_true('and the list names them, not just counts them',
            member('langpop/card.render',
                   [% explode(result('langpop/methods', false)) %]) /== false);
@@ -2018,6 +2018,71 @@ vars ta_pzr = result('langpop/answer',
 check('the round ends', {% ta_pzr('done'), ta_pzr('right'), ta_pzr('late') %}, {^true 2 1});
 check('and what was missed comes back with what it answers',
       ta_pzr('missed')(1)('cue'), ta_pqr('prompt'));
+
+;;; ------------------------------------------------- numbers by topic
+;;; Counting for somebody who has learned nothing yet: no level, no kana
+;;; first, nothing scored, and never the same question twice in a round.
+check('no numbers for someone learning English',
+      length(result('langpop/numbers', ta_pp([]))('topics')), 0);
+check('nor a round of them',
+      errcode('langpop/numbers.start', ta_pp(['topic' 'prices' 'direction' 'read'])), -32602);
+result('langpop/register', jsonrpc_obj([% 'student_id', 'mover',
+                                          'language', 'ja' %])).erase;
+result('langpop/session.open',
+       jsonrpc_obj([% 'student_id', 'mover' %]))('session_id') -> ta_psid;
+vars nb = result('langpop/numbers', ta_pp([]));
+check('six topics', length(nb('topics')), 6);
+check('the first is things, and it can be read',
+      {% nb('topics')(1)('name'), nb('topics')(1)('read') %}, {'things' ^true});
+check('nothing to hear where nothing is recorded', nb('topics')(1)('listen'), false);
+check('so a listening round is refused',
+      errcode('langpop/numbers.start', ta_pp(['topic' 'things' 'direction' 'listen'])), -32005);
+check('a topic nobody made is refused',
+      errcode('langpop/numbers.start', ta_pp(['topic' 'pets' 'direction' 'read'])), -32602);
+check('and a direction that is neither',
+      errcode('langpop/numbers.start', ta_pp(['topic' 'things' 'direction' 'say'])), -32602);
+vars nch = result('langpop/numbers.chart', ta_pp(['topic' 'prices']));
+check('a chart row has kana, romaji and whether it changes',
+      {% nch('groups')(1)('rows')(3)('kana'), nch('groups')(1)('rows')(3)('romaji'),
+         nch('groups')(1)('rows')(3)('changed') %},
+      {'さんびゃくえん' 'sanbyakuen' ^true});
+check('an apostrophe where ん meets a vowel', lp_count_romaji('さんえん'), 'san\'en');
+
+define nb_round(topic) -> (rounds, prompts);
+    lvars topic, prompts = [], q, a, n = 0,
+          rounds = result('langpop/numbers.start',
+                          ta_pp(['topic' ^topic 'direction' 'read'])
+                          )('round');
+    repeat 12 times
+        result('langpop/phrases.next', ta_pp([])) -> q;
+        quitif(q('item') == json_null);
+        q('prompt') :: prompts -> prompts;
+        n + 1 -> n;
+        result('langpop/answer', ta_pp(['item' ^(q('item')) 'answer'
+              ^(if n == 1 then 'zzz' else ta_pkey() endif)])) -> a;
+        a('round') -> rounds;
+    endrepeat;
+enddefine;
+vars nbt, nbr, nbp, nbad = [];
+for nbt in ['things' 'prices' 'times' 'dates' 'lengths' 'calendar'] do
+    nb_round(nbt) -> (nbr, nbp);
+    unless nbr('done') and nbr('size') == 10 and nbr('right') == 9
+    and nbr('numbers') == true
+    and length(nbr('missed')) == 1 and length(lp_count_uniq(nbp)) == 10 then
+        {% nbt, nbr('size'), nbr('right'), nbp %} :: nbad -> nbad
+    endunless;
+endfor;
+check('every topic is a round of ten different questions, marked', nbad, []);
+check_true('what was missed says how it is read, in kana and romaji',
+           isstring(nbr('missed')(1)('gloss')) and isstring(nbr('missed')(1)('romaji')));
+check('a round moves no belief', lp_bel("c_calendar", "read"), 0.0);
+result('langpop/numbers.start', ta_pp(['topic' 'times' 'direction' 'read'])).erase;
+vars nq1 = result('langpop/phrases.next', ta_pp([])), nq2 = result('langpop/phrases.next', ta_pp([]));
+check('asking again before answering is the same question', nq1('prompt'), nq2('prompt'));
+check('with romaji beside every option',
+      length(nq1('options_romaji')), length(nq1('options')));
+vars nqa = result('langpop/answer', ta_pp(['item' ^(nq1('item')) 'answer' ^(ta_pkey())]));
+check('and the answer in romaji too', nqa('say_romaji'), lp_count_romaji(nqa('say')));
 
 jsonrpc_close(client); jsonrpc_close(server);
 sysobey('rm -rf ' <> tmpdir);
