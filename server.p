@@ -969,6 +969,8 @@ define lp_m_answer(msg) -> res;
                    ;;; a date sum came to.  null for everything else, which
                    ;;; has audio.text.
                    'say', said or json_null,
+                   ;;; a phrase as it is usually written, with its kanji
+                   'written', lp_writtens(item) or json_null,
                    if said then 'say_romaji', lp_count_romaji(said) or json_null endif,
                    'mistook_for', if other then lp_jkey(other) else json_null endif,
                    ;;; the katakana whose beats they counted, so a client
@@ -1096,6 +1098,7 @@ define lp_round_json(r) -> o;
                                                  then lp_jkey(lp_any_form(hd(lp_cues(i))))
                                                  else json_null endif,
                                           'text', lp_jkey(lp_any_form(i)),
+                                          'written', lp_writtens(i) or json_null,
                                           'gloss', lp_jkey(lp_gloss_of(i,
                                               if lp_ilang(i) == "ja" then "en"
                                               else "ja" endif) or '') %])
@@ -1115,6 +1118,8 @@ define lp_m_phrases(msg) -> res;
     jsonrpc_obj([% 'language', lp_jkey(lp_lang),
                    'scenarios', lp_vec([% for st in lp_phrase_situations() do
                        jsonrpc_obj([% 'name', lp_jkey(st),
+                                      ;;; `travel` or `business`
+                                      'goal', lp_jkey(lp_situation_goal(st)),
                                       'phrases', length(lp_phrase_items(st)),
                                       ;;; How many of them a `reply`
                                       ;;; round can ask: nought is a
@@ -1565,9 +1570,9 @@ define lp_m_status(msg) -> res;
                    'outside_goal', lp_vec([% lvars q; for q in lp_goal_aside() do q endfor %]),
                    ;;; the same, in the words a learner reads, in order
                    'outside_goal_says', lp_vec([% lvars q; for q in lp_goal_aside() do lp_crit_plain(q) endfor %]),
-                   ;;; the trip's own list, which holds no rung: null
-                   ;;; unless the goal is travel
-                   'phrases', if lp_goal() == "travel" then
+                   ;;; the trip's or work's own list, which holds no
+                   ;;; rung: null for any other goal
+                   'phrases', if lp_goal() == "travel" or lp_goal() == "business" then
                                   jsonrpc_obj([% lvars pr, ph, pt;
                                       lp_phrase_counts() -> (pr, ph, pt);
                                       'read', pr, 'heard', ph, 'total', pt %])

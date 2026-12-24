@@ -179,6 +179,10 @@ vars
     lp_confs    = newproperty([], 256, [], "perm"),     ;;; item -> [[other why] ...]
     lp_skanjis  = newproperty([], 64, false, "perm"),   ;;; word -> kanji spelling
     lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
+    lp_writtens = newproperty([], 64, false, "perm"),   ;;; phrase -> as written, with kanji
+    lp_phrase_goals = newproperty([], 64, "travel", "perm"), ;;; phrase -> the goal it is for
+    lp_nears = newproperty([], 64, [], "perm"), ;;; phrase -> ones too close to it
+    lp_goals_open = false,                  ;;; lang -> may learn for business, or not yet known
     lp_counts   = newproperty([], 32, false, "perm"),   ;;; counter item -> count.p name
     lp_cues     = newproperty([], 64, [], "perm"),      ;;; reply -> what it answers
     lp_replies  = newproperty([], 64, [], "perm"),      ;;; cue -> what answers it
@@ -818,6 +822,29 @@ define :prolog lp_situ/2(i, sit, contn);
     chain(contn);
 enddefine;
 
+;;; written/2 and phrase_goal/2 from graph/ja/business.pl.
+define :prolog lp_written_as/2(i, w, contn);
+    lvars i, w, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_full_deref(w) sys_>< '' -> lp_writtens(id) endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_near_phrase/2(a, b, contn);
+    lvars a, b, contn;
+    prolog_deref(a) -> a; prolog_deref(b) -> b;
+    unless a == "none" then
+        b :: lp_nears(a) -> lp_nears(a);
+        a :: lp_nears(b) -> lp_nears(b);
+    endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_phrase_goal_is/2(i, g, contn);
+    lvars i, g, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(g) -> lp_phrase_goals(id) endunless;
+    chain(contn);
+enddefine;
+
 ;;; counter/2 from graph/ja/counting.pl: which of count.p's counters an
 ;;; item is, or `calendar` for working out a date.
 define :prolog lp_counter_item/2(i, name, contn);
@@ -940,6 +967,7 @@ lconstant GRAPH_FILES = ['graph/schema.pl' 'graph/resources.pl'
                          'graph/ja/ladder.pl' 'graph/ja/kana.pl'
                          'graph/ja/items.pl' 'graph/ja/travel.pl'
                          'graph/ja/counting.pl'
+                         'graph/ja/business.pl'
                          'graph/en/ladder.pl' 'graph/en/items.pl'
                          'graph/en/a1.pl' 'graph/en/a2.pl'
                          'graph/en/b1.pl'
@@ -1009,6 +1037,13 @@ define lp_no_content() -> yes;
     (v and v /= '' and v /= '0' and true) -> yes;
 enddefine;
 
+;;; THE DRAFTS, for trying phrases no native speaker has passed yet
+;;; (graph/ja/business.pl).  Off unless asked for: never for students.
+define lp_drafts_on() -> yes;
+    lvars v = systranslate('LANGPOP_DRAFTS'), yes;
+    (v and v /= '' and v /= '0' and true) -> yes;
+enddefine;
+
 ;;; Load the graph, optionally holding one generated file back.  The
 ;;; importer is why that argument exists: it reads the graph to check that
 ;;; an id is not already taken, and its own previous output would
@@ -1020,6 +1055,7 @@ define lp_load_except(skip);
         unless s then mishap(langpop_dir <> f, 1, 'langpop: graph file missing') endunless;
         src <> '\n% ==== ' <> f <> '\n' <> s -> src;
     endfor;
+    if lp_drafts_on() then src <> '\ndrafts(on).\n' -> src endif;
     for f in GRAPH_GENERATED do
         nextif(lp_no_content());
         nextif(skip and f = skip);
@@ -1066,6 +1102,9 @@ define lp_index();
     false -> lp_photos_ready;
     clearproperty(lp_skanjis);
     clearproperty(lp_situs);
+    clearproperty(lp_writtens); clearproperty(lp_phrase_goals);
+    clearproperty(lp_nears);
+    false -> lp_goals_open;
     clearproperty(lp_counts);
     clearproperty(lp_cues);
     clearproperty(lp_replies);
@@ -1138,23 +1177,31 @@ enddefine;
 ;;; What the student may be taught next, out of ready/4 -- and then the
 ;;; one thing ready/4 cannot know, which is what they are learning FOR.
 ;;;
-;;; A PHRASE IS FOR A TRIP (graph/ja/travel.pl).  Under any other goal
-;;; it is left out, so the exam student's plan is what it was before
-;;; there were phrases.  Under `travel` the phrases go to the FRONT:
+;;; A PHRASE IS FOR A TRIP (graph/ja/travel.pl) OR FOR WORK
+;;; (graph/ja/business.pl), and under any goal but its own it is left
+;;; out, so the exam student's plan is what it was before there were
+;;; phrases.  Under its own goal the phrases go to the FRONT:
 ;;; lp_choose breaks a tie in plan order, and a traveller with eight
 ;;; hundred N5 words ready and a flight on Friday wants "which platform"
 ;;; before the eight hundredth noun.
 vars procedure (lp_goal, lp_kind);
+
+;;; Is this phrase one the student's goal is for?
+define lp_phrase_wanted(i) -> yes;
+    lvars i, yes = lp_phrase_goals(i) == lp_goal();
+enddefine;
+
 define lp_plan() -> items;
     lvars items, i, ph, rest;
     lp_ask(lp_user, lp_lang, lp_level, "plan", 3) -> items;
     ;;; built in one pass each: appending item by item is quadratic, and
     ;;; an N5 plan is eight hundred items long, asked for every question
-    [% for i in items do if lp_kind(i) == "phrase" then i endif endfor %] -> ph;
-    returnif(ph == []);
+    [% for i in items do
+           if lp_kind(i) == "phrase" and lp_phrase_wanted(i) then i endif
+       endfor %] -> ph;
     [% for i in items do unless lp_kind(i) == "phrase" then i endunless endfor %]
         -> rest;
-    if lp_goal() == "travel" then ph <> rest else rest endif -> items;
+    ph <> rest -> items;
 enddefine;
 
 ;;; A term printed the way Prolog wrote it, without pulling in the
@@ -1598,20 +1645,42 @@ enddefine;
 ;;; aside, and the words come by ear on every second question instead
 ;;; of every fourth.  A profile that says `everyday` reads as
 ;;; conversation, which is the word she chose.
+;;;
+;;; AND BUSINESS, the fifth: a trip's shape and a job's phrases.  Both
+;;; channels, conversation's time, no end short of the ladder's.  In
+;;; Japanese only, and offered only once there are phrases enough to ask
+;;; about: one question needs four, and until a native speaker has
+;;; passed them there are none.
 lconstant GOALS = [exam travel conversation reading],
+          BUSINESS_NEEDS = 4,
           GOAL_SLACK = 1.5,
           TRAVEL_SLACK = 2;
 
 vars lp_goals = newproperty([], 4, false, "perm"),   ;;; lang -> goal
      lp_goal_log = [];                  ;;; [{lang goal when_ms} ...]
 
-define lp_goal_names() -> l; lvars l = GOALS; enddefine;
+define lp_goal_names() -> l;
+    lvars l = GOALS, i, n, ln;
+    unless lp_goals_open then
+        ;;; asked for every item of a plan, so counted once a load
+        newproperty([], 4, 0, "perm") -> lp_goals_open;
+        for i in lp_items do
+            if lp_kind(i) == "phrase" and lp_phrase_goals(i) == "business" then
+                lp_ilang(i) -> ln;
+                lp_goals_open(ln) + 1 -> lp_goals_open(ln);
+            endif
+        endfor;
+    endunless;
+    if lp_goals_open(lp_lang) >= BUSINESS_NEEDS then l <> [business] -> l endif;
+enddefine;
 
 ;;; The one on file for this language, or false: never asked.
 define lp_goal_set_for() -> g; lvars g = lp_goals(lp_lang); enddefine;
 
 define lp_goal() -> g;
     lvars g = lp_goals(lp_lang) or "exam";
+    ;;; on file from when it was offered, and no longer
+    if g == "business" and not(member(g, lp_goal_names())) then "exam" -> g endif;
 enddefine;
 
 define lp_goal_channels(g) -> chs;
@@ -1659,6 +1728,7 @@ define lp_goal_why(g) -> s;
         if lp_lang == "ja" then 'a test (JLPT)' else 'a test (TOEIC)' endif
     elseif g == "travel"       then 'a trip: signs, tickets, simple questions'
     elseif g == "conversation" then 'talking with people'
+    elseif g == "business"     then 'work: customers, business cards, introductions'
     else                            'reading: books, mail, the web'
     endif -> s;
 enddefine;
@@ -1680,6 +1750,10 @@ define lp_goal_means(g) -> s;
         'To finish a level you need the listening skills only, and words '
         <> 'come by ear twice as often.  Reading is still asked and still '
         <> 'shown, and you get half as long again to answer.'
+    elseif g == "business" then
+        'To finish a level you need every skill, reading and listening, '
+        <> 'and you get half as long again to answer.  The phrases of work '
+        <> 'come first.'
     else
         'To finish a level you need the reading skills only.  Listening is '
         <> 'still asked and still shown, and you get half as long again to answer.'
@@ -1693,7 +1767,11 @@ define lp_goal_parse(s) -> g;
     ;;; Strings, compared with =.  A list of words would hold the
     ;;; INTEGER 1 where consword('1') is a word, and never match it.
     uppertolower(s) -> s;
-    if     member(s, ['exam' 'test' 'toeic' 'jlpt' 'eiken' 'work' 'job'
+    ;;; `work` meant the TOEIC while there was no goal for work, and still
+    ;;; does wherever this one is not offered.
+    if member(s, ['business' 'work' 'job' 'office' '5' 'e'])
+    and member("business", lp_goal_names()) then "business"
+    elseif member(s, ['exam' 'test' 'toeic' 'jlpt' 'eiken' 'work' 'job'
                       'score' '1' 'a']) then "exam"
     elseif member(s, ['travel' 'trip' 'holiday' 'vacation' 'tourist'
                       '2' 'b']) then "travel"
@@ -1707,7 +1785,7 @@ enddefine;
 
 define lp_goal_set(g) -> ok;
     lvars g, ok = false;
-    returnunless(member(g, GOALS));
+    returnunless(member(g, lp_goal_names()));
     true -> ok;
     returnif(lp_goals(lp_lang) == g);
     g -> lp_goals(lp_lang);
@@ -1743,7 +1821,7 @@ define lp_goal_show();
               else '\n  (my assumption: you have not told me)' endif %]);
     lp_goal_say_means(lp_goal());
     printf('\n  The choices:\n');
-    for g in GOALS do
+    for g in lp_goal_names() do
         g sys_>< '' -> nm;
         until length(nm) >= 12 do nm <> ' ' -> nm enduntil;
         printf('    :goal %p %p\n', [% nm, lp_goal_why(g) %]);
@@ -4196,7 +4274,8 @@ enddefine;
 define lp_reply_pool(cue, lang) -> pool;
     lvars cue, lang, pool, i, t, fits = lp_replies(cue);
     [% for i in lp_items do
-           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == lp_phrase_goals(cue));
            nextif(lp_cues(i) == [] or member(i, fits));
            lp_any_form(i) -> t;
            if t and t /== i then t sys_>< '' endif;
@@ -4204,26 +4283,33 @@ define lp_reply_pool(cue, lang) -> pool;
 enddefine;
 
 ;;; The sentences themselves, as the pool a `say` question draws its three
-;;; wrong options from.  Keyed apart from the gloss pools.
-define lp_phrase_text_pool(lang) -> pool;
-    lvars lang, pool, i, t, key = consword('phrasetext/' <> (lang sys_>< ''));
+;;; wrong options from.  Keyed apart from the gloss pools.  One goal's
+;;; phrases only: a trip's ありがとうございます and work's
+;;; まことにありがとうございます are both a thank you, and side by side
+;;; one of two right answers would be marked wrong.
+define lp_phrase_text_pool(lang, goal) -> pool;
+    lvars lang, goal, pool, i, t,
+          key = consword('phrasetext/' <> (lang sys_>< '') <> '/' <> (goal sys_>< ''));
     lp_glosspool(key) -> pool;
     returnif(pool);
     [% for i in lp_items do
-           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == goal);
            lp_any_form(i) -> t;
            if t and t /== i then t sys_>< '' endif;
        endfor %] -> pool;
     pool -> lp_glosspool(key);
 enddefine;
 
-define lp_phrase_pool(lang, l1) -> pool;
-    lvars lang, l1, pool, i, g,
-          key = consword('phrase/' <> (lang sys_>< '') <> '/' <> (l1 sys_>< ''));
+define lp_phrase_pool(lang, l1, goal) -> pool;
+    lvars lang, l1, goal, pool, i, g,
+          key = consword('phrase/' <> (lang sys_>< '') <> '/' <> (l1 sys_>< '')
+                         <> '/' <> (goal sys_>< ''));
     lp_glosspool(key) -> pool;
     returnif(pool);
     [% for i in lp_items do
-           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == goal);
            lp_gloss_of(i, l1) -> g;
            if g then g sys_>< '' endif;
        endfor %] -> pool;
@@ -4260,11 +4346,16 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
         text sys_>< '' -> a;
         key -> text;
         a -> key;
-        lp_phrase_text_pool(lp_ilang(item)) -> pool;
+        lp_phrase_text_pool(lp_ilang(item), lp_phrase_goals(item)) -> pool;
     else
-        lp_phrase_pool(lp_ilang(item), l1) -> pool;
+        lp_phrase_pool(lp_ilang(item), l1, lp_phrase_goals(item)) -> pool;
     endif;
-    [% for g in pool do unless g = key then g endunless endfor %] -> pool;
+    ;;; nor one that would do as well: see near_phrase/2
+    [% key, for i in lp_nears(item) do
+           if lp_phrase_say then lp_any_form(i) else lp_gloss_of(i, l1) endif
+               sys_>< ''
+       endfor %] -> a;
+    [% for g in pool do unless member(g, a) then g endunless endfor %] -> pool;
     returnif(length(pool) < 3);
     lp_asked(item) -> a;
     ;;; Salted by the item as well as the count, or every phrase asked
@@ -6271,14 +6362,15 @@ define lp_count_mastered(kind, ch) -> n;
     endfor;
 enddefine;
 
-;;; The phrases of a trip: how many are known by eye, how many by ear,
+;;; The phrases of the student's goal, a trip's or work's: how many are known by eye, how many by ear,
 ;;; and how many there are.  Over the whole language and not up to the
 ;;; student's rung, because this is not a criterion -- no rung is held
 ;;; by it -- it is how far along the trip's own list they are.
 define lp_phrase_counts() -> (nread, nheard, total);
     lvars i, nread = 0, nheard = 0, total = 0;
     for i in lp_items do
-        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang
+                   and lp_phrase_wanted(i));
         total + 1 -> total;
         if lp_mastered_on(i, "read") then nread + 1 -> nread endif;
         if lp_mastered_on(i, "hear") then nheard + 1 -> nheard endif;
@@ -6293,7 +6385,8 @@ define lp_phrase_unsaid() -> (n, level);
     lvars i, n = 0, level = false, path, why;
     returnunless(lp_audio_loaded and lp_audio_ready(lp_lang));
     for i in lp_items do
-        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang
+                   and lp_phrase_wanted(i));
         lp_audio_path(i, "normal") -> (path, why);
         if why then
             n + 1 -> n;
@@ -6965,6 +7058,15 @@ enddefine;
 
 ;;; The situations this language has phrases for, in the order the file
 ;;; lists them.
+;;; The goal a situation's phrases are for: a client lists the ones for
+;;; work apart from the ones for a trip.
+define lp_situation_goal(sit) -> g;
+    lvars sit, g = "travel", i;
+    for i in lp_items do
+        if lp_situs(i) == sit then lp_phrase_goals(i) -> g; return endif
+    endfor;
+enddefine;
+
 define lp_phrase_situations() -> sits;
     lvars sits = [], i, st;
     for i in lp_items do
@@ -7225,12 +7327,13 @@ define lp_status();
     for r in lp_status_rows() do
         printf('    %p: %p\n', [% lp_crit_plain(r(1)), lp_status_text(r) %]);
     endfor;
-    if lp_goal() == "travel" then
+    if lp_goal() == "travel" or lp_goal() == "business" then
         lvars pr, ph, pt;
         lp_phrase_counts() -> (pr, ph, pt);
         if pt > 0 then
-            printf('    phrases for the trip: %p of %p read, %p by ear\n',
-                   [% pr, pt, ph %]);
+            printf('    phrases for %p: %p of %p read, %p by ear\n',
+                   [% if lp_goal() == "travel" then 'the trip' else 'work' endif,
+                      pr, pt, ph %]);
             lvars un, ul;
             lp_phrase_unsaid() -> (un, ul);
             if un > 0 then
@@ -8477,8 +8580,8 @@ define lp_hear_plan() -> items;
         nextunless(lp_level_index(lp_ilevel(i)) >= 0
                    and lp_level_index(lp_ilevel(i)) <= top);
         nextunless(member("hear", lp_channels(i)));
-        ;;; a phrase is for a trip: see lp_plan
-        nextif(lp_kind(i) == "phrase" and lp_goal() /== "travel");
+        ;;; a phrase is for a trip or for work: see lp_plan
+        nextif(lp_kind(i) == "phrase" and not(lp_phrase_wanted(i)));
         ;;; Hearing comes after reading ON AN ITEM THAT CAN BE READ.  A
         ;;; sound contrast cannot: its channels are [hear speak], so its
         ;;; read belief is 0.0 forever, and this gate -- written for
@@ -8679,9 +8782,9 @@ enddefine;
 ;;; a length pair -- keeps the fourth, because kana by ear at a higher
 ;;; rate was measured and put the words off by two thousand answers.
 define lp_hear_every_words() -> n;
-    ;;; and for travel, where the phrases by ear are all a student who
+    ;;; and for travel and business, where the phrases by ear are all a student who
     ;;; cannot yet read kana has of the trip
-    lvars n = if lp_goal() == "conversation" or lp_goal() == "travel"
+    lvars n = if member(lp_goal(), [conversation travel business])
               then 2 else HEAR_EVERY endif;
 enddefine;
 

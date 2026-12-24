@@ -225,7 +225,7 @@ define help();
     printf('  :card <item>     ask the tutor to draw it\n');
     printf('  :assign          something to do away from the keyboard\n');
     printf('  :report <n> ok | 17/20\n');
-    printf('  :goal [name]     what you are learning for (exam, travel, conversation, reading)\n');
+    printf('  :goal [name]     what you are learning for; on its own, lists the choices\n');
     printf('  :time            how long this sitting has run\n');
     printf('  :quit            close the session and stop\n');
 enddefine;

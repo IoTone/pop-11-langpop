@@ -89,6 +89,18 @@ rank(none, none, 0).
 % a graph with no phrase list has none to give.  Matches no real phrase.
 situation(none, none).
 
+% How a phrase is usually written, and the goal it is for; only
+% graph/ja/business.pl states either.  A phrase with no goal is a trip's.
+written(none, none).
+phrase_goal(none, none).
+
+% Two phrases near enough that either could be right where the other is
+% the answer, so neither is offered against the other.
+near_phrase(none, none).
+
+% drafts(on) is added by the loader when LANGPOP_DRAFTS is set.
+drafts(none).
+
 % And for reply/2: what a traveller can say back to what is said to them.
 % Only a phrase list that has exchanges states any.
 reply(none, none).
@@ -281,6 +293,9 @@ index :- depicts(I, T), lp_depict(I, yes, T), fail.
 index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
 index :- situation(I, S), lp_situ(I, S), fail.
+index :- written(I, W), lp_written_as(I, W), fail.
+index :- near_phrase(A, B), lp_near_phrase(A, B), fail.
+index :- phrase_goal(I, G), lp_phrase_goal_is(I, G), fail.
 index :- counter(I, N), lp_counter_item(I, N), fail.
 index :- reply(C, R), lp_reply(C, R), fail.
 index :- ladder(Lang, N, Level), lp_ladder(Lang, N, Level), fail.

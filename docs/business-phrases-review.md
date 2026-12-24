@@ -16,7 +16,7 @@ Add anything missing, and anything you say more often.
 
 | # | Kana (what the learner sees) | Usually written | Meaning | Your note |
 |---|---|---|---|---|
-| 1 | めいしをちょうだいいたします | 名刺を頂戴いたします | Thank you for your card (said when you take it) | |
+| 1 | めいしをちょうだいいたします | 名刺を頂戴いたします | Thank you for your card (when you take it) | |
 | 2 | さくらしょうじのやまだともうします | さくら商事の山田と申します | I am Yamada, from Sakura Trading | |
 | 3 | もうしわけありません、めいしをきらしておりまして | 申し訳ありません、名刺を切らしておりまして | I'm sorry, I've run out of cards | |
 | 4 | おなまえはなんとおよみすればよろしいでしょうか | お名前は何とお読みすればよろしいでしょうか | How should I read your name? | |
@@ -35,9 +35,9 @@ Add anything missing, and anything you say more often.
 | # | Kana (what the learner sees) | Usually written | Meaning | Your note |
 |---|---|---|---|---|
 | 9 | いつもおせわになっております | いつもお世話になっております | Thank you for your continued support (how a call or email to a client opens) | |
-| 10 | おつかれさまです | お疲れ様です | the greeting between colleagues | |
-| 11 | しつれいします | 失礼します | said going into a room | |
-| 12 | いらっしゃいませ | (same) | heard, not said: Welcome (to a customer) | |
+| 10 | おつかれさまです | お疲れ様です | Hello (to a colleague, at work) | |
+| 11 | しつれいします | 失礼します | Excuse me (going into a room) | |
+| 12 | いらっしゃいませ | (same) | Welcome (to a customer; heard more than said) | |
 
 ## お客様と — with a customer
 
@@ -66,7 +66,7 @@ Add anything missing, and anything you say more often.
 |---|---|---|---|---|
 | 24 | しつれいいたします | 失礼いたします | Goodbye (formal; also how a phone call ends) | |
 | 25 | おさきにしつれいします | お先に失礼します | I'm leaving before you (when leaving the office) | |
-| 26 | おつかれさまでした | お疲れ様でした | the reply to the line above | |
+| 26 | おつかれさまでした | お疲れ様でした | Good work today (to someone leaving) | |
 | 27 | こんごともよろしくおねがいいたします | 今後ともよろしくお願いいたします | I look forward to continuing to work with you | |
 
 ## Questions we are unsure about

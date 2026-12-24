@@ -311,6 +311,15 @@ card.
    `phrases.next`. The charts add 47 recordings: 1,156 in all.
 4. **Business goal:** the fifth goal, phrase lists tied to a goal, and
    business.pl. *Reviewer: checks the phrases.*
+   **Built 2026-12-23, hidden:** `graph/ja/business.pl` holds the 27
+   phrases, each marked `draft` or `ok`. A draft is not in the graph at
+   all. Marking a line `ok` makes it a phrase, and the goal is offered to
+   learners of Japanese once four are. `LANGPOP_DRAFTS=1` loads the
+   drafts, for reviewing. `phrase_goal/2` ties a phrase to its goal, and
+   wrong answers come from the same goal; `near_phrase/2` keeps two
+   phrases that could both be right out of one question. The usual kanji
+   is shown after the answer. The server's part (goal picker, an "At
+   work" group on Phrases, ja/es text) is built with it.
 5. **Register, keigo and insider/outsider questions**; the card note.
 6. **Server:** the goal picker, Phrases situations, Progress names,
    gettext ja/es, the zine pages.
