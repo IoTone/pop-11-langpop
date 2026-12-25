@@ -1799,7 +1799,7 @@ for cf in cstale do
 endfor;
 check_false('no number recording is stale', cbad);
 check('every text is said once, whichever part says it',
-      length(lp_count_hear_texts()), 1156);
+      length(lp_count_hear_texts()), 1197);
 
 sysobey('rm -rf ' <> tmpdir);
 test_summary();

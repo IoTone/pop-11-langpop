@@ -360,6 +360,41 @@ lp_counter("bansen",   '番線',  'ばんせん', false, 'ばんせん',
      ['きゅうばんせん'] ['じゅうばんせん']},
     [], 1, 99, [1 15]);
 
+;;; ------------------------------------------------------ round 2
+;;; Things in a shop, a bar and a hotel.  本 and 杯 change three ways:
+;;; ぽん after っ, ぼん after ん, ほん elsewhere; but よんほん, よんはい.
+lp_counter("ko",       '個',    'こ',    'こ',    'こ',
+    {['いっこ'] ['にこ'] ['さんこ'] ['よんこ'] ['ごこ']
+     ['ろっこ'] ['ななこ'] ['はっこ' 'はちこ'] ['きゅうこ']
+     ['じゅっこ' 'じっこ']},
+    [], 1, 9999, [1 10]);
+
+lp_counter("hon",      '本',    'ほん',  'ぽん',  'ぼん',
+    {['いっぽん'] ['にほん'] ['さんぼん'] ['よんほん'] ['ごほん']
+     ['ろっぽん'] ['ななほん'] ['はっぽん' 'はちほん'] ['きゅうほん']
+     ['じゅっぽん' 'じっぽん']},
+    [], 1, 9999, [1 10]);
+
+lp_counter("hai",      '杯',    'はい',  'ぱい',  'ばい',
+    {['いっぱい'] ['にはい'] ['さんばい'] ['よんはい'] ['ごはい']
+     ['ろっぱい'] ['ななはい'] ['はっぱい' 'はちはい'] ['きゅうはい']
+     ['じゅっぱい' 'じっぱい']},
+    [], 1, 9999, [1 10]);
+
+;;; Floors.  さんがい is taught; さんかい is heard too.
+lp_counter("floor",    '階',    'かい',  'かい',  'かい',
+    {['いっかい'] ['にかい'] ['さんがい' 'さんかい'] ['よんかい'] ['ごかい']
+     ['ろっかい'] ['ななかい'] ['はっかい' 'はちかい'] ['きゅうかい']
+     ['じゅっかい' 'じっかい']},
+    [], 1, 99, [1 10]);
+
+;;; Nights.  さんぱく, and four is よんはく or よんぱく.
+lp_counter("haku",     '泊',    'はく',  'ぱく',  'ぱく',
+    {['いっぱく'] ['にはく'] ['さんぱく'] ['よんはく' 'よんぱく'] ['ごはく']
+     ['ろっぱく'] ['ななはく'] ['はっぱく' 'はちはく'] ['きゅうはく']
+     ['じゅっぱく' 'じっぱく']},
+    [], 1, 99, [1 10]);
+
 ;;; ------------------------------------------------- times and dates
 ;;; Every reading of each part joined to every reading of the other, the
 ;;; taught ones first.
@@ -620,8 +655,9 @@ define lp_count_weekday_names() -> v; lvars v = WEEKDAYS; enddefine;
 ;;; 1500, 1,500, 1500円; 9:30, 09:30, 9時30分, 9時半; 4/20, 04/20,
 ;;; 4月20日.  A pm time is also accepted on the 24-hour clock.
 lconstant
-    HEAR_NUMBERS = [en nin mai tsu sai kai bansen],
-    HEAR_LENGTHS = [jikan fun nichi_days nichikan shuukan kagetsu nen],
+;;; Floors are read only: いっかい is the first floor and once.
+    HEAR_NUMBERS = [en nin mai tsu sai kai bansen ko hon hai],
+    HEAR_LENGTHS = [jikan fun nichi_days nichikan shuukan kagetsu nen haku],
     TIME_MINUTES = [0 5 10 15 20 30 40 45 50 3 6 8];
 
 define lp_count_parts() -> l; lvars l = [numbers times dates lengths]; enddefine;
@@ -755,11 +791,11 @@ enddefine;
 
 define lp_count_topic_reads(topic) -> l;
     lvars topic, l;
-    if     topic == "things"   then [tsu nin mai sai kai bansen]
+    if     topic == "things"   then [tsu ko nin mai hon hai sai kai floor bansen]
     elseif topic == "prices"   then [en]
     elseif topic == "times"    then [ji fun]
     elseif topic == "dates"    then [nichi gatsu]
-    elseif topic == "lengths"  then [jikan nichi_days shuukan kagetsu nichikan nen]
+    elseif topic == "lengths"  then [jikan nichi_days haku shuukan kagetsu nichikan nen]
     elseif topic == "calendar" then [calendar]
     else [] endif -> l;
 enddefine;

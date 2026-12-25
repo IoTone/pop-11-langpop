@@ -675,6 +675,18 @@ lconstant ZINE_WORDS = [
                 'いまは、これ以上ありません。まえの項目を覚えると開きます。'}
     {noplace    'Nothing placed yet. Run :place and this page will say where each part of the language stands on its own.'
                 'まだ判定していません。:place を実行すると、分野ごとの実力がここに出ます。'}
+    ;;; for the goal of work: shown, never asked
+    {cards      'Exchanging cards'     '名刺交換'}
+    {card1      '1. Stand, and use both hands to give your card and to take theirs.'
+                '1. 立って、両手で渡し、両手で受け取ります。'}
+    {card2      '2. Turn your card so that they can read it.'
+                '2. 相手が読める向きにして渡します。'}
+    {card3      '3. Read their card before you put it down.'
+                '3. 受け取った名刺は、置く前に読みます。'}
+    {card4      '4. In a meeting, leave it on the table in front of you.'
+                '4. 打ち合わせ中は、自分の前の机に置いておきます。'}
+    {card5      '5. Do not write on it or fold it while they are there.'
+                '5. 相手の前で書きこんだり、折ったりしません。'}
     {fold       'Fold it'              'おりかた'}
     {howto      'Print one sided. Fold in half the short way, three times, then open it out. Fold in half the long way and cut the dashed line. Open, fold the long way again, push the ends together until the cut opens, and flatten it into a booklet.'
                 '片面印刷。みじかい辺で半分に三回おって、ひらきます。ながい辺で半分におり、点線を切ります。ひらいて、もう一度ながい辺でおり、両はしを押して切れ目をひらき、平らにして本にします。'}
@@ -1240,6 +1252,26 @@ define zine_ladder() -> out;
         <> zine_num(6) -> out;
 enddefine;
 
+;;; Page 6 for somebody learning for work: how cards are exchanged, in
+;;; place of the ladder, which Progress shows as well.  Only once the
+;;; card phrases have been passed (graph/ja/business.pl), as the note was
+;;; reviewed with them.
+define zine_cards() -> out;
+    lvars out, k, y = 460;
+    zine_title(zine_say("cards"), false) -> out;
+    for k in [card1 card2 card3 card4 card5] do
+        out <> zine_para(y, Z_SMALL, '#1b1a17', zine_say(k), 32) -> out;
+        y + 65 * length(zine_wrap(zine_say(k), 32)) + 60 -> y;
+    endfor;
+    out <> zine_num(6) -> out;
+enddefine;
+
+define zine_page_6() -> out;
+    lvars out;
+    if lp_goal() == "business" and member("cards", lp_phrase_situations())
+    then zine_cards() else zine_ladder() endif -> out;
+enddefine;
+
 define zine_back() -> out;
     lvars out, y;
     zine_title(zine_say("fold"), false) -> out;
@@ -1282,7 +1314,7 @@ define zine_svg(display) -> svg;
     <> zine_place(3, zine_doing())
     <> zine_place(4, p4)
     <> zine_place(5, zine_plan_page(plan, used, 5, zine_say("then")).erase)
-    <> zine_place(6, zine_ladder())
+    <> zine_place(6, zine_page_6())
     <> zine_place(7, zine_again(rows))
     <> zine_place(8, zine_back())
     <> '  </g>\n</svg>\n' -> svg;

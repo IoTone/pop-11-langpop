@@ -329,10 +329,15 @@ card.
    what a learner will see (`docs/business-phrases-review.md`, P1 to
    P33). They are asked in rounds on Phrases and, for the business goal,
    in the course after the phrases. The reason is shown after the answer.
-   The card note is on Phrases; the zine page is still to do.
+   The card note is on Phrases, and is page 6 of the zine
+   for the business goal.
 6. **Server:** the goal picker, Phrases situations, Progress names,
    gettext ja/es, the zine pages.
 7. Round 2 counters.
+   **Built 2026-12-26:** 個, 本, 杯, 階 and 泊, at N5 like the others, on
+   Learn and in the topics. 階 is read only, because いっかい is also
+   "once". 41 more recordings: 1,197 in all. *Reviewer: checks them with
+   the counter table.*
 
 Steps 1–3 and 4–5 don't depend on each other.
 

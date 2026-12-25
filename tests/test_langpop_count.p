@@ -45,6 +45,65 @@ ref("fun", 59, ['ごじゅうきゅうふん']);
 ref("fun", 90, ['きゅうじゅっぷん' 'きゅうじっぷん']);
 ref("fun", 100, ['ひゃっぷん']);
 
+;;; Round 2: things in a shop, a bar and a hotel.
+ref("ko", 1, ['いっこ']);
+ref("ko", 2, ['にこ']);
+ref("ko", 3, ['さんこ']);
+ref("ko", 4, ['よんこ']);
+ref("ko", 5, ['ごこ']);
+ref("ko", 6, ['ろっこ']);
+ref("ko", 7, ['ななこ']);
+ref("ko", 8, ['はっこ' 'はちこ']);
+ref("ko", 9, ['きゅうこ']);
+ref("ko", 10, ['じゅっこ' 'じっこ']);
+ref("hon", 1, ['いっぽん']);
+ref("hon", 2, ['にほん']);
+ref("hon", 3, ['さんぼん']);
+ref("hon", 4, ['よんほん']);
+ref("hon", 5, ['ごほん']);
+ref("hon", 6, ['ろっぽん']);
+ref("hon", 7, ['ななほん']);
+ref("hon", 8, ['はっぽん' 'はちほん']);
+ref("hon", 9, ['きゅうほん']);
+ref("hon", 10, ['じゅっぽん' 'じっぽん']);
+ref("hai", 1, ['いっぱい']);
+ref("hai", 2, ['にはい']);
+ref("hai", 3, ['さんばい']);
+ref("hai", 4, ['よんはい']);
+ref("hai", 5, ['ごはい']);
+ref("hai", 6, ['ろっぱい']);
+ref("hai", 7, ['ななはい']);
+ref("hai", 8, ['はっぱい' 'はちはい']);
+ref("hai", 9, ['きゅうはい']);
+ref("hai", 10, ['じゅっぱい' 'じっぱい']);
+ref("floor", 1, ['いっかい']);
+ref("floor", 2, ['にかい']);
+ref("floor", 3, ['さんがい' 'さんかい']);
+ref("floor", 4, ['よんかい']);
+ref("floor", 5, ['ごかい']);
+ref("floor", 6, ['ろっかい']);
+ref("floor", 7, ['ななかい']);
+ref("floor", 8, ['はっかい' 'はちかい']);
+ref("floor", 9, ['きゅうかい']);
+ref("floor", 10, ['じゅっかい' 'じっかい']);
+ref("haku", 1, ['いっぱく']);
+ref("haku", 2, ['にはく']);
+ref("haku", 3, ['さんぱく']);
+ref("haku", 4, ['よんはく' 'よんぱく']);
+ref("haku", 5, ['ごはく']);
+ref("haku", 6, ['ろっぱく']);
+ref("haku", 7, ['ななはく']);
+ref("haku", 8, ['はっぱく' 'はちはく']);
+ref("haku", 9, ['きゅうはく']);
+ref("haku", 10, ['じゅっぱく' 'じっぱく']);
+ref("hon", 13,   ['じゅうさんぼん']);
+ref("hon", 100,  ['ひゃっぽん']);
+ref("hon", 300,  ['さんびゃっぽん']);
+ref("hon", 1000, ['せんぼん']);
+ref("floor", 13, ['じゅうさんがい' 'じゅうさんかい']);
+check_true('さんぽん is offered as the mistake it is', member('さんぽん', lp_count_wrong(3, "hon")) and true);
+check_false('さんかい is not: it is said', member('さんかい', lp_count_wrong(3, "floor")));
+
 ;;; 時: よじ, しちじ, くじ.
 ref("ji", 0,  ['れいじ']);
 ref("ji", 1,  ['いちじ']);
@@ -437,8 +496,8 @@ check('a date as month/day', lp_count_date_answers(4, 20),
       ['4/20' '04/20' '4月20日']);
 check('every day of a leap year is a date to hear',
       length(hd(lp_count_hear_set("dates"))), 366);
-check('a group per counter for numbers', length(lp_count_hear_set("numbers")), 7);
-check('and for lengths', length(lp_count_hear_set("lengths")), 7);
+check('a group per counter for numbers', length(lp_count_hear_set("numbers")), 10);
+check('and for lengths', length(lp_count_hear_set("lengths")), 8);
 lvars hs, hseen = [], he;
 for hs from 0 to 6 do
     lp_count_hear_pick("numbers", hs) -> he;

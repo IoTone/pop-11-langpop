@@ -46,10 +46,17 @@ counts(c_nen,        nen,        'ねん',      'years: 年').
 counts(c_sai,        sai,        'さい',      'age: 歳').
 counts(c_kai,        kai,        'かい',      'how many times: 回').
 counts(c_bansen,     bansen,     'ばんせん',  'train platforms: 番線').
+counts(c_ko,         ko,         'こ',        'counting small things: 個').
+counts(c_hon,        hon,        'ほん',      'bottles and long things: 本').
+counts(c_hai,        hai,        'はい',      'cups and glasses: 杯').
+counts(c_floor,      floor,      'かい',      'floors of a building: 階').
+counts(c_haku,       haku,       'はく',      'nights at a hotel: 泊').
 
 % A length is learned after the point in time it is counted in: 3時間
 % after 3時, three days after the 3rd, months after the month.
 requires(c_jikan, c_ji).
+requires(c_ko, c_tsu).
+requires(c_haku, c_nichi_days).
 requires(c_nichi_days, c_nichi).
 requires(c_nichikan, c_nichi_days).
 requires(c_kagetsu, c_gatsu).

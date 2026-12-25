@@ -172,5 +172,13 @@ check('as it is usually written', lp_writtens("b_choudai"), '名刺を頂戴い�
 check_false('and nothing where that is the same', lp_writtens("b_kashikomari"));
 check('the graph still checks', lp_check(), []);
 
+;;; The booklet: page 6 is the card note for work, the ladder otherwise.
+unless isdefined("zine_page_6") then pop11_compile(HERE <> '../sheet.p') endunless;
+define page6() -> s; lvars s = valof("zine_page_6")(); enddefine;
+lp_goal_set("business").erase;
+check_true('for work, how cards are exchanged', issubstring('both hands', page6()) and true);
+lp_goal_set("travel").erase;
+check_false('for a trip, the ladder', issubstring('both hands', page6()));
+
 false -> systranslate('LANGPOP_DRAFTS');
 test_summary();
