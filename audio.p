@@ -240,6 +240,8 @@ define lp_audio_text(item) -> (text, why);
     ;;; and what was asked is a number with it, which one recording per
     ;;; item cannot hold.  The number recordings are their own step.
     if lp_kind(item) == "counter" then 'counted' -> why; return endif;
+    ;;; nor is a question of politeness: its wordings are read and chosen
+    if lp_kind(item) == "manner" then 'chosen' -> why; return endif;
     if lp_ilang(item) == "en" then SPOKEN_EN else SPOKEN_JA endif -> order;
     for sc in order do
         lp_form_of(item, sc) -> text;

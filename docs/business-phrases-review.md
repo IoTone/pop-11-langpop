@@ -103,3 +103,68 @@ Is each one right for the person it is said to?
 | みる | はいけんします | ごらんになります | |
 | たべる | いただきます | めしあがります | |
 | しっている | ぞんじております | ごぞんじです | |
+
+## The politeness questions, as a learner sees them
+
+The tables above, turned into questions. The learner reads the first column
+and chooses. Please check that the right answer is what you would say, and
+that nobody would say the wrong ones to that person.
+
+### To a friend, a colleague or a customer
+
+| # | Situation | Right | Wrong | Your note |
+|---|---|---|---|---|
+| P1 | Thank a friend | ありがとう | ありがとうございます / まことにありがとうございます | |
+| P2 | Thank a colleague | ありがとうございます | ありがとう / まことにありがとうございます | |
+| P3 | Thank a customer | まことにありがとうございます | ありがとう / ありがとうございます | |
+| P4 | Apologise to a friend | ごめん | すみません / もうしわけございません | |
+| P5 | Apologise to a colleague for a small thing | すみません | ごめん / もうしわけございません | |
+| P6 | Apologise to a customer | もうしわけございません | ごめん / すみません | |
+| P7 | Tell a friend you understand | わかった | わかりました / かしこまりました | |
+| P8 | Tell a colleague you understand | わかりました | わかった / かしこまりました | |
+| P9 | Tell a customer you understand | かしこまりました | わかった / わかりました | |
+| P10 | Ask a friend to wait | ちょっとまって | すこしまってください / しょうしょうおまちください | |
+| P11 | Ask a colleague to wait | すこしまってください | ちょっとまって / しょうしょうおまちください | |
+| P12 | Ask a customer to wait | しょうしょうおまちください | ちょっとまって / すこしまってください | |
+| P13 | You are Yamada. Say so to a friend on the phone | やまだだよ | やまだです / やまだともうします | |
+| P14 | You are Yamada. Say so to a colleague | やまだです | やまだだよ / やまだともうします | |
+| P15 | You are Yamada. Say so to a customer you have not met | やまだともうします | やまだだよ / やまだです | |
+
+### About yourself, or about the customer
+
+| # | Situation | Right | Wrong | Your note |
+|---|---|---|---|---|
+| P16 | To a customer, about yourself: I am in the office | おります | いらっしゃいます / もうします / おっしゃいます | |
+| P17 | To a customer, about them: you are in the office | いらっしゃいます | おります / おっしゃいます / もうします | |
+| P18 | To a customer, about yourself: I will go | まいります | いらっしゃいます / はいけんします / ごらんになります | |
+| P19 | To a customer, about them: you will go | いらっしゃいます | まいります / ごらんになります / はいけんします | |
+| P20 | To a customer, about yourself: I am called Yamada | もうします | おっしゃいます / いたします / なさいます | |
+| P21 | To a customer, about them: you say so | おっしゃいます | もうします / なさいます / いたします | |
+| P22 | To a customer, about yourself: I will do it | いたします | なさいます / まいります / いらっしゃいます | |
+| P23 | To a customer, about them: you will do it | なさいます | いたします / いらっしゃいます / まいります | |
+| P24 | To a customer, about yourself: I will look at the document | はいけんします | ごらんになります / いただきます / めしあがります | |
+| P25 | To a customer, about them: you will look at the document | ごらんになります | はいけんします / めしあがります / いただきます | |
+| P26 | To a customer, about yourself: I will eat | いただきます | めしあがります / はいけんします / ごらんになります | |
+| P27 | To a customer, about them: you will eat | めしあがります | いただきます / ごらんになります / はいけんします | |
+| P28 | To a customer, about yourself: I know | ぞんじております | ごぞんじです / いたします / なさいます | |
+| P29 | To a customer, about them: you know | ごぞんじです | ぞんじております / なさいます / いたします | |
+
+### Your own people, spoken of to a customer
+
+| # | Situation | Right | Wrong | Your note |
+|---|---|---|---|---|
+| P30 | A customer phones for your colleague Tanaka. Say Tanaka is away | たなかはただいませきをはずしております | たなかさんはただいませきをはずしていらっしゃいます / たなかさまはただいませきをはずしております | |
+| P31 | You phone a customer's office. Ask whether their Suzuki is in | すずきさまはいらっしゃいますか | すずきはおりますか / すずきさまはおりますか | |
+| P32 | Introduce Tanaka, your department head, to a customer | こちらはぶちょうのたなかです | こちらはたなかぶちょうです / こちらはぶちょうのたなかさんです | |
+| P33 | Tell your manager that Suzuki, a customer, has arrived | すずきさまがおみえになりました | すずきがまいりました / すずきさまがまいりました | |
+
+## The note shown with business cards
+
+This is shown to learners beside the 名刺交換 phrases. It is never a question.
+Please correct anything that is out of date.
+
+1. Stand, and use both hands to give your card and to take theirs.
+2. Turn your card so that they can read it.
+3. Read their card before you put it down.
+4. In a meeting, leave it on the table in front of you.
+5. Do not write on it or fold it while they are there.

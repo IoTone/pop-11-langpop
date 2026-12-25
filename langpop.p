@@ -181,6 +181,8 @@ vars
     lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
     lp_writtens = newproperty([], 64, false, "perm"),   ;;; phrase -> as written, with kanji
     lp_phrase_goals = newproperty([], 64, "travel", "perm"), ;;; phrase -> the goal it is for
+    lp_manner_whys = newproperty([], 32, false, "perm"), ;;; manner -> why
+    lp_manner_asks = newproperty([], 32, [], "perm"),    ;;; -> [{ask right wrongs} ...]
     lp_nears = newproperty([], 64, [], "perm"), ;;; phrase -> ones too close to it
     lp_goals_open = false,                  ;;; lang -> may learn for business, or not yet known
     lp_counts   = newproperty([], 32, false, "perm"),   ;;; counter item -> count.p name
@@ -829,6 +831,27 @@ define :prolog lp_written_as/2(i, w, contn);
     chain(contn);
 enddefine;
 
+define :prolog lp_manner_why_is/2(i, w, contn);
+    lvars i, w, contn, id = prolog_deref(i);
+    unless id == "none" then
+        prolog_full_deref(w) sys_>< '' -> lp_manner_whys(id)
+    endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_manner_ask_is/6(i, a, r, x, y, z, contn);
+    lvars i, a, r, x, y, z, contn, id = prolog_deref(i), w;
+    unless id == "none" then
+        lp_manner_asks(id) <> [% {% prolog_full_deref(a) sys_>< '',
+            prolog_full_deref(r) sys_>< '',
+            [% for w in [% x, y, z %] do
+                   prolog_full_deref(w) sys_>< '' -> w;
+                   if w /= '' then w endif
+               endfor %] %} %] -> lp_manner_asks(id);
+    endunless;
+    chain(contn);
+enddefine;
+
 define :prolog lp_near_phrase/2(a, b, contn);
     lvars a, b, contn;
     prolog_deref(a) -> a; prolog_deref(b) -> b;
@@ -1104,6 +1127,7 @@ define lp_index();
     clearproperty(lp_situs);
     clearproperty(lp_writtens); clearproperty(lp_phrase_goals);
     clearproperty(lp_nears);
+    clearproperty(lp_manner_whys); clearproperty(lp_manner_asks);
     false -> lp_goals_open;
     clearproperty(lp_counts);
     clearproperty(lp_cues);
@@ -1198,9 +1222,14 @@ define lp_plan() -> items;
     ;;; an N5 plan is eight hundred items long, asked for every question
     [% for i in items do
            if lp_kind(i) == "phrase" and lp_phrase_wanted(i) then i endif
+       endfor,
+       ;;; the politeness of them once the phrases themselves are listed
+       for i in items do
+           if lp_kind(i) == "manner" and lp_phrase_wanted(i) then i endif
        endfor %] -> ph;
-    [% for i in items do unless lp_kind(i) == "phrase" then i endunless endfor %]
-        -> rest;
+    [% for i in items do
+           unless lp_kind(i) == "phrase" or lp_kind(i) == "manner" then i endunless
+       endfor %] -> rest;
     ph <> rest -> items;
 enddefine;
 
@@ -4478,6 +4507,73 @@ enddefine;
 ;;;
 ;;; The calendar item asks a date sum instead: today in numbers, a day
 ;;; in words (さらいしゅうの きんようび), the day of the month typed.
+;;; THE RIGHT POLITENESS (graph/ja/business.pl).  Who is spoken to is
+;;; said and the wording is chosen.  The n-th question of the item, with
+;;; its key at a place the seed decides.
+define lp_manner_question_at(item, n, seed) -> (shape, prompt, answer, options);
+    lvars item, n, seed, shape, prompt, answer, options,
+          asks = lp_manner_asks(item), q, wrong, pos, i, out = [];
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnif(asks == []);
+    asks((n mod length(asks)) + 1) -> q;
+    q(3) -> wrong;
+    (seed mod (length(wrong) + 1)) + 1 -> pos;
+    for i from 1 to length(wrong) + 1 do
+        if i == pos then out <> [% q(2) %] -> out
+        else out <> [% hd(wrong) %] -> out; tl(wrong) -> wrong
+        endif;
+    endfor;
+    ("pick", q(1), [% pos sys_>< '' %], out)
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; Each of its questions in turn, and the key moved on by one more each
+;;; time they have all been asked.
+define lp_manner_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, a = lp_asked(item),
+          n = max(1, length(lp_manner_asks(item)));
+    lp_manner_question_at(item, a, a + a div n + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; The sets there are, in file order, and how many questions each has.
+define lp_manner_sets() -> sets;
+    lvars sets = [], i;
+    for i in lp_items do
+        nextunless(lp_kind(i) == "manner" and lp_ilang(i) == lp_lang);
+        unless member(lp_situs(i), sets) then
+            sets <> [% lp_situs(i) %] -> sets
+        endunless;
+    endfor;
+enddefine;
+
+define lp_manner_size(set) -> n;
+    lvars set, n = 0, i;
+    for i in lp_items do
+        if lp_kind(i) == "manner" and lp_situs(i) == set then
+            n + length(lp_manner_asks(i)) -> n
+        endif
+    endfor;
+enddefine;
+
+;;; A round of one set, drawn without repeats: the questions of
+;;; numbers by topic (lp_count_round), in the same shape.
+define lp_manner_round(set, size, seed) -> out;
+    lvars set, size, seed, out = [], all, i, n, q, shape, prompt, answer, options;
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "manner" and lp_situs(i) == set);
+           for n from 0 to length(lp_manner_asks(i)) - 1 do {% i, n %} endfor;
+       endfor %] -> all;
+    until all == [] or length(out) >= size do
+        (seed * 7919 + 104729) mod 1000003 -> seed;
+        all((seed mod length(all)) + 1) -> q;
+        delete(q, all, nonop ==) -> all;
+        lp_manner_question_at(q(1), q(2), seed div 64)
+            -> (shape, prompt, answer, options);
+        out <> [% {% q(1), "read", shape, prompt, answer, options %} %] -> out;
+    enduntil;
+enddefine;
+
 define lp_count_question_at(c, seed) -> (shape, prompt, answer, options);
     lvars c, seed, shape, prompt, answer, options,
           n, key, wrong, pos, i, out = [], want;
@@ -4574,6 +4670,10 @@ enddefine;
 ;;; never sent with the question, where it would be the answer in kana.
 define lp_count_said(item, shape, answer, options, prompt) -> s;
     lvars item, shape, answer, options, prompt, s = false, a, n, side;
+    ;;; the wording that fitted: a manner item has several
+    if lp_kind(item) == "manner" and shape == "pick" and answer /== [] then
+        options(strnumber(hd(answer))) -> s; return
+    endif;
     returnunless(lp_kind(item) == "counter" and answer /== []);
     if shape == "listen" then
         returnunless(isstring(prompt) and datalength(prompt) > 4);
@@ -4708,6 +4808,8 @@ define lp_question(item, ch) -> (shape, prompt, answer, options);
         lp_word_question(item) -> (shape, prompt, answer, options);
     elseif k == "phrase" then
         lp_phrase_question(item) -> (shape, prompt, answer, options);
+    elseif k == "manner" then
+        lp_manner_question(item) -> (shape, prompt, answer, options);
     elseif k == "counter" then
         lp_count_question(item) -> (shape, prompt, answer, options);
     endif;
@@ -5103,6 +5205,9 @@ define lp_task_line(item, ch, shape, prompt) -> s;
             lp_task_pair('COUNTING.  Count the beats in this word, and type the number.',
                          '拍：この単語の拍を数えて、数字を書いてください。')
         endif -> s;
+    elseif shape == "pick" and k == "manner" then
+        lp_task_pair('POLITENESS.  Which wording fits?  Type its number.',
+                     '敬語：どの言い方が合いますか。番号を書いてください。') -> s;
     elseif shape == "pick" and k == "counter" then
         lp_task_pair('READING.  How is this said?  Type its number.',
                      '読み：読み方はどれですか。番号を書いてください。') -> s;
@@ -7576,6 +7681,8 @@ define lp_probe_breadth(item) -> n;
         ;;; they are two different questions to a learner who has
         ;;; learned only one of the two words.
         2 -> n;
+    elseif lp_kind(item) == "manner" then
+        length(lp_manner_asks(item)) -> n;
     elseif lp_kind(item) == "counter" and lp_counts(item) then
         ;;; A counter is asked with a different number each time: as
         ;;; many questions as its practice range has numbers, and a date

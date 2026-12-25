@@ -321,6 +321,15 @@ card.
    is shown after the answer. The server's part (goal picker, an "At
    work" group on Phrases, ja/es text) is built with it.
 5. **Register, keigo and insider/outsider questions**; the card note.
+   **Built 2026-12-26, hidden:** a new kind of item, `manner`, in
+   `graph/ja/business.pl`: 14 items and 33 questions in three sets
+   (`politeness`, `humble`, `insiders`), each marked `draft` or `ok`.
+   Every question and its wrong answers are written out, in place of the
+   `register/3` and `keigo/3` tables planned above, so the reviewer reads
+   what a learner will see (`docs/business-phrases-review.md`, P1 to
+   P33). They are asked in rounds on Phrases and, for the business goal,
+   in the course after the phrases. The reason is shown after the answer.
+   The card note is on Phrases; the zine page is still to do.
 6. **Server:** the goal picker, Phrases situations, Progress names,
    gettext ja/es, the zine pages.
 7. Round 2 counters.

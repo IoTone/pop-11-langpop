@@ -8,7 +8,7 @@
 %       Id      a flat atom, the item's IDENTITY.  An item is not its
 %               spelling: hi_a is the identity, 'あ' is one of its forms.
 %       Kind    grapheme | sound | word | pattern | skill | confusion
-%               | phrase | photo | counter
+%               | phrase | photo | counter | manner
 %       Lang    ja | en
 %       Level   a ladder node (ladder/3 below), never an integer
 %       Source  provenance, always: own(kana) | jmdict('1358280') |
@@ -97,6 +97,13 @@ phrase_goal(none, none).
 % Two phrases near enough that either could be right where the other is
 % the answer, so neither is offered against the other.
 near_phrase(none, none).
+
+% The right politeness, from graph/ja/business.pl: why an answer is the
+% right one, and the questions asked.
+manner(none, none).
+manner_ask(none, none, none, none, none, none).
+violation(manner_unasked(I)) :-
+    item(I, manner, _, _, _), \+ manner_ask(I, _, _, _, _, _).
 
 % drafts(on) is added by the loader when LANGPOP_DRAFTS is set.
 drafts(none).
@@ -294,6 +301,8 @@ index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
 index :- situation(I, S), lp_situ(I, S), fail.
 index :- written(I, W), lp_written_as(I, W), fail.
+index :- manner(I, W), lp_manner_why_is(I, W), fail.
+index :- manner_ask(I, A, R, X, Y, Z), lp_manner_ask_is(I, A, R, X, Y, Z), fail.
 index :- near_phrase(A, B), lp_near_phrase(A, B), fail.
 index :- phrase_goal(I, G), lp_phrase_goal_is(I, G), fail.
 index :- counter(I, N), lp_counter_item(I, N), fail.

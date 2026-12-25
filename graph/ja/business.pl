@@ -131,3 +131,138 @@ near_phrase(b_yoroshiku,    b_kongo).
 near_phrase(b_otsukaresama, b_otsukare_kaeri).
 near_phrase(b_ojikan,       b_oisogashii).
 near_phrase(b_makotoni,     b_senjitsu).
+
+% ---------------------------------------------- the right politeness
+% A kind of its own, `manner`: who is being spoken to, or about, is
+% said, and the wording that fits is chosen from wordings of the same
+% thing.  Three sets: politeness (friend, colleague, customer), humble
+% (about yourself or about the customer) and insiders (your own people,
+% spoken of to a customer).  draft and ok as above.
+item(Id, manner, ja, preschool, own(business_list)) :- manner_use(Id, _, _, _, _).
+form(Id, hiragana, Kana) :- manner_use(Id, _, Kana, _, _).
+gloss(Id, en, En) :- manner_use(Id, _, _, En, _).
+situation(Id, Sit) :- manner_use(Id, Sit, _, _, _).
+manner(Id, Why) :- manner_use(Id, _, _, _, Why).
+phrase_goal(Id, business) :- manner_use(Id, _, _, _, _).
+requires(Id, hiragana_all) :- manner_use(Id, _, _, _, _).
+
+manner_use(Id, Sit, Kana, En, Why) :- manner_ja(Id, Sit, Kana, En, Why, ok).
+manner_use(Id, Sit, Kana, En, Why) :-
+    drafts(on), manner_ja(Id, Sit, Kana, En, Why, draft).
+
+% manner_ja(Id, Set, Kana, GlossEn, WhyEn, draft or ok).
+% manner_ask(Id, Who and what, Right, Wrong, Wrong, Wrong or '').
+
+% --- politeness
+manner_ja(m_thanks, politeness, 'まことにありがとうございます',
+          'thanking somebody, at three levels',
+          'まことに makes the thanks formal. ありがとう alone is for friends.', draft).
+manner_ask(m_thanks, 'Thank a friend',
+           'ありがとう', 'ありがとうございます', 'まことにありがとうございます', '').  % P1
+manner_ask(m_thanks, 'Thank a colleague',
+           'ありがとうございます', 'ありがとう', 'まことにありがとうございます', '').  % P2
+manner_ask(m_thanks, 'Thank a customer',
+           'まことにありがとうございます', 'ありがとう', 'ありがとうございます', '').  % P3
+manner_ja(m_sorry, politeness, 'もうしわけございません',
+          'apologising, at three levels',
+          'もうしわけございません is the apology a customer is owed. ごめん is for friends.', draft).
+manner_ask(m_sorry, 'Apologise to a friend',
+           'ごめん', 'すみません', 'もうしわけございません', '').  % P4
+manner_ask(m_sorry, 'Apologise to a colleague for a small thing',
+           'すみません', 'ごめん', 'もうしわけございません', '').  % P5
+manner_ask(m_sorry, 'Apologise to a customer',
+           'もうしわけございません', 'ごめん', 'すみません', '').  % P6
+manner_ja(m_understood, politeness, 'かしこまりました',
+          'saying you understand, at three levels',
+          'かしこまりました accepts what a customer asks. わかった is for friends.', draft).
+manner_ask(m_understood, 'Tell a friend you understand',
+           'わかった', 'わかりました', 'かしこまりました', '').  % P7
+manner_ask(m_understood, 'Tell a colleague you understand',
+           'わかりました', 'わかった', 'かしこまりました', '').  % P8
+manner_ask(m_understood, 'Tell a customer you understand',
+           'かしこまりました', 'わかった', 'わかりました', '').  % P9
+manner_ja(m_wait, politeness, 'しょうしょうおまちください',
+          'asking somebody to wait, at three levels',
+          'しょうしょう and おまちください are the formal words. ちょっとまって is for friends.', draft).
+manner_ask(m_wait, 'Ask a friend to wait',
+           'ちょっとまって', 'すこしまってください', 'しょうしょうおまちください', '').  % P10
+manner_ask(m_wait, 'Ask a colleague to wait',
+           'すこしまってください', 'ちょっとまって', 'しょうしょうおまちください', '').  % P11
+manner_ask(m_wait, 'Ask a customer to wait',
+           'しょうしょうおまちください', 'ちょっとまって', 'すこしまってください', '').  % P12
+manner_ja(m_iam, politeness, 'やまだともうします',
+          'saying who you are, at three levels',
+          'ともうします is how you give your name to a customer.', draft).
+manner_ask(m_iam, 'You are Yamada. Say so to a friend on the phone',
+           'やまだだよ', 'やまだです', 'やまだともうします', '').  % P13
+manner_ask(m_iam, 'You are Yamada. Say so to a colleague',
+           'やまだです', 'やまだだよ', 'やまだともうします', '').  % P14
+manner_ask(m_iam, 'You are Yamada. Say so to a customer you have not met',
+           'やまだともうします', 'やまだだよ', 'やまだです', '').  % P15
+
+% --- humble
+manner_ja(k_iru, humble, 'おります',
+          'being somewhere, about you or a customer',
+          'おります is for yourself. いらっしゃいます is for the customer.', draft).
+manner_ask(k_iru, 'To a customer, about yourself: I am in the office',
+           'おります', 'いらっしゃいます', 'もうします', 'おっしゃいます').  % P16
+manner_ask(k_iru, 'To a customer, about them: you are in the office',
+           'いらっしゃいます', 'おります', 'おっしゃいます', 'もうします').  % P17
+manner_ja(k_iku, humble, 'まいります',
+          'going, about you or a customer',
+          'まいります is for yourself. いらっしゃいます is for the customer.', draft).
+manner_ask(k_iku, 'To a customer, about yourself: I will go',
+           'まいります', 'いらっしゃいます', 'はいけんします', 'ごらんになります').  % P18
+manner_ask(k_iku, 'To a customer, about them: you will go',
+           'いらっしゃいます', 'まいります', 'ごらんになります', 'はいけんします').  % P19
+manner_ja(k_iu, humble, 'もうします',
+          'saying, about you or a customer',
+          'もうします is for yourself. おっしゃいます is for the customer.', draft).
+manner_ask(k_iu, 'To a customer, about yourself: I am called Yamada',
+           'もうします', 'おっしゃいます', 'いたします', 'なさいます').  % P20
+manner_ask(k_iu, 'To a customer, about them: you say so',
+           'おっしゃいます', 'もうします', 'なさいます', 'いたします').  % P21
+manner_ja(k_suru, humble, 'いたします',
+          'doing, about you or a customer',
+          'いたします is for yourself. なさいます is for the customer.', draft).
+manner_ask(k_suru, 'To a customer, about yourself: I will do it',
+           'いたします', 'なさいます', 'まいります', 'いらっしゃいます').  % P22
+manner_ask(k_suru, 'To a customer, about them: you will do it',
+           'なさいます', 'いたします', 'いらっしゃいます', 'まいります').  % P23
+manner_ja(k_miru, humble, 'はいけんします',
+          'looking, about you or a customer',
+          'はいけんします is for yourself. ごらんになります is for the customer.', draft).
+manner_ask(k_miru, 'To a customer, about yourself: I will look at the document',
+           'はいけんします', 'ごらんになります', 'いただきます', 'めしあがります').  % P24
+manner_ask(k_miru, 'To a customer, about them: you will look at the document',
+           'ごらんになります', 'はいけんします', 'めしあがります', 'いただきます').  % P25
+manner_ja(k_taberu, humble, 'いただきます',
+          'eating, about you or a customer',
+          'いただきます is for yourself. めしあがります is for the customer.', draft).
+manner_ask(k_taberu, 'To a customer, about yourself: I will eat',
+           'いただきます', 'めしあがります', 'はいけんします', 'ごらんになります').  % P26
+manner_ask(k_taberu, 'To a customer, about them: you will eat',
+           'めしあがります', 'いただきます', 'ごらんになります', 'はいけんします').  % P27
+manner_ja(k_shiru, humble, 'ぞんじております',
+          'knowing, about you or a customer',
+          'ぞんじております is for yourself. ごぞんじです is for the customer.', draft).
+manner_ask(k_shiru, 'To a customer, about yourself: I know',
+           'ぞんじております', 'ごぞんじです', 'いたします', 'なさいます').  % P28
+manner_ask(k_shiru, 'To a customer, about them: you know',
+           'ごぞんじです', 'ぞんじております', 'なさいます', 'いたします').  % P29
+
+% --- insiders
+manner_ja(u_phone, insiders, 'たなかはただいませきをはずしております',
+          'talking about a colleague to a customer',
+          'To a customer, your own colleague has no さん and takes the humble verb. The customer\'s people have さま and the respectful one.', draft).
+manner_ask(u_phone, 'A customer phones for your colleague Tanaka. Say Tanaka is away',
+           'たなかはただいませきをはずしております', 'たなかさんはただいませきをはずしていらっしゃいます', 'たなかさまはただいませきをはずしております', '').  % P30
+manner_ask(u_phone, 'You phone a customer\'s office. Ask whether their Suzuki is in',
+           'すずきさまはいらっしゃいますか', 'すずきはおりますか', 'すずきさまはおりますか', '').  % P31
+manner_ja(u_intro, insiders, 'こちらはぶちょうのたなかです',
+          'introducing your manager to a customer',
+          'Your own manager is introduced to a customer with no さん. A customer always has さま, even when you speak to your manager.', draft).
+manner_ask(u_intro, 'Introduce Tanaka, your department head, to a customer',
+           'こちらはぶちょうのたなかです', 'こちらはたなかぶちょうです', 'こちらはぶちょうのたなかさんです', '').  % P32
+manner_ask(u_intro, 'Tell your manager that Suzuki, a customer, has arrived',
+           'すずきさまがおみえになりました', 'すずきがまいりました', 'すずきさまがまいりました', '').  % P33

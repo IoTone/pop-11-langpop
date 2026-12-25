@@ -971,6 +971,8 @@ define lp_m_answer(msg) -> res;
                    'say', said or json_null,
                    ;;; a phrase as it is usually written, with its kanji
                    'written', lp_writtens(item) or json_null,
+                   ;;; why that wording fits, for a question of politeness
+                   'why', lp_manner_whys(item) or json_null,
                    if said then 'say_romaji', lp_count_romaji(said) or json_null endif,
                    'mistook_for', if other then lp_jkey(other) else json_null endif,
                    ;;; the katakana whose beats they counted, so a client
@@ -1075,7 +1077,7 @@ define lp_round_json(r) -> o;
           l = syssort(r(10), nonop <), i, lo, hi;
     lp_phrase_defaults() -> (, , lo, hi);
     jsonrpc_obj([% 'scenario', if r(1) then lp_jkey(r(1)) else json_null endif,
-                   'numbers', r(12) and true,
+                   'numbers', r(12) and r(2) /== "manner",
                    'direction', if r(12) then lp_jkey(r(2))
                                 elseif r(2) == "reply" then 'reply'
                                 elseif r(2) then 'say' else 'understand' endif,
@@ -1125,6 +1127,15 @@ define lp_m_phrases(msg) -> res;
                                       ;;; round can ask: nought is a
                                       ;;; scenario with no exchanges.
                                       'replies', lp_phrase_replies(st) %])
+                       endfor,
+                       ;;; Questions of politeness: asked one way only,
+                       ;;; whatever direction the round is given.
+                       for st in lp_manner_sets() do
+                           jsonrpc_obj([% 'name', lp_jkey(st),
+                                          'goal', lp_jkey(lp_situation_goal(st)),
+                                          'kind', 'manner',
+                                          'phrases', lp_manner_size(st),
+                                          'replies', 0 %])
                        endfor %]),
                    'phrases', length(lp_phrase_items(false)),
                    'replies', lp_phrase_replies(false),
@@ -1148,7 +1159,7 @@ define lp_m_phrases_start(msg) -> res;
     if sit then
         consword(lp_lower(sit sys_>< '')) -> sit;
         ;;; Refused by name and not widened to "all" -- as the TUI does.
-        unless member(sit, lp_phrase_situations()) then
+        unless member(sit, lp_phrase_situations()) or member(sit, lp_manner_sets()) then
             lp_err(LP_E_PARAMS, 'phrases.start: no scenario "' <> (sit sys_>< '')
                    <> '" for ' <> (lp_lang sys_>< '')) -> res;
             return;
@@ -1170,6 +1181,14 @@ define lp_m_phrases_start(msg) -> res;
                    <> ' to ' <> (hi * 1000 sys_>< '') <> ', or none') -> res;
             return;
         endunless;
+    endif;
+    if sit and member(sit, lp_manner_sets()) then
+        lvars qs = lp_manner_round(sit, size, lp_now_ms() mod 1000003), q;
+        {% sit, "manner", limit, [% for q in qs do q(1) endfor %], length(qs),
+           0, 0, 0, 0, [], [], qs %} -> s(15);
+        false -> s(16);
+        jsonrpc_obj([% 'round', lp_round_json(s(15)) %]) -> res;
+        return;
     endif;
     ;;; In the round's own direction: whether a phrase can be asked
     ;;; depends on which way it is asked.
@@ -1305,7 +1324,7 @@ define lp_m_phrases_next(msg) -> res;
                    'audio', if ch == "hear" then prompt else json_null endif,
                    'channel', lp_jkey(ch),
                    'options', lp_vec([% lvars o; for o in options do lp_jkey(o) endfor %]),
-                   if r(12) then
+                   if r(12) and lp_kind(item) == "counter" then
                        'options_romaji', lp_vec([% for o in options do
                            lp_count_romaji(o) or json_null endfor %])
                    endif,
