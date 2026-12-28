@@ -3269,3 +3269,16 @@ rule reads evidence recorded seconds ago, in a property table, without
 knowing that it is not consulting a database. The graph travels the other way
 by the same route: every query in `langpop.p` is a term built with
 `prolog_maketerm`, so there are no query strings anywhere.
+
+## Licence
+
+Copyright (c) 2026 IoTone, Inc. Released under the MIT License; see
+[LICENSE](LICENSE).
+
+The dictionaries and word lists that `import` reads are not in this
+repository and keep their own licences, listed in the table under
+[Adding content from a
+reference source](#adding-content-from-a-reference-source). What
+`import` builds from them, in `graph/*/generated/`, carries those licences
+too, so passing on a built copy means following them. The dictionary excerpts
+in `tests/fixtures/` are covered by the notices beside them.
