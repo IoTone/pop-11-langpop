@@ -1684,7 +1684,7 @@ Neither route re-asks the item immediately:
 
 ```
 あ   ->  later
-後で。Put it aside -- I will bring it back.
+後で。I will ask it again later.
 い   ->  i        そうです。
 う   ->  u        そうです。
 え   ->  e        そうです。
