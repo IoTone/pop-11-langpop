@@ -206,9 +206,8 @@ character came up now.
 
 **When the kana are solid** the first words arrive by themselves — a word
 requires the kana that spell it, so the graph opens them rather than a
-syllabus deciding a date. `:status` is the honest answer to "how am I doing":
-it prints this level's exit criteria measured over the last 28 days, not a
-streak.
+syllabus deciding a date. `:status` answers "how am I doing": it prints
+this level's exit criteria measured over the last 28 days, not a streak.
 
 **To go past the committed fifty words** import the Japanese content. It
 needs two files from the EDRDG — `JMdict_e` and `kanjidic2.xml` — and eight
@@ -364,7 +363,7 @@ where the test asks for two. `travel` also names where it ends: `:goal`
 says a trip needs nothing past N5 in Japanese, or A2 in English. That is
 advice; nobody is stopped from going on.
 
-Two honest limits. Reading is still how a new word is first met, so a
+Two limits. Reading is still how a new word is first met, so a
 `conversation` student reads the kana and the words like anybody else;
 what changes is that reading does not hold the level shut and the ear
 gets twice the practice. And there is no speaking or writing criterion on
@@ -374,7 +373,7 @@ figures were measured against, and names anything the goal set aside.
 #### Phrases for a trip
 
 A `travel` student is also taught the sentences a trip is made of, and
-nobody else is: 38 in Japanese and 38 in English, in six situations
+nobody else is: 38 in Japanese and 72 in English, in six situations
 (getting by, finding things, trains, the hotel, eating and paying, and
 when it goes wrong). Some are what the traveller says and some are what
 is said to them, because half of asking for a platform is understanding
@@ -413,6 +412,101 @@ Apart from the phrases, the goals do not change which words are taught:
 the graph has no notion of a travel word or an office word, so all four
 learn the same vocabulary in the same order.
 
+#### Phrases without the course, and the time attack
+
+Not everyone wants the ladder. Somebody with a trip on Friday wants the
+sentences for it and not the vocabulary that builds up to them, so the
+phrases can be practised on their own, by scenario, at any level and
+whatever the goal:
+
+```
+> :phrases              the scenarios, and how many phrases each holds
+> :phrases train        ten phrases from the trains, no clock
+> :attack train         the same, 8 seconds each
+> :attack 5 hotel       5 seconds each
+> :attack 4 say         every scenario, 4 seconds, say-it direction
+> :phrases shop reply   what the clerk says, and you pick your answer
+> :attack 5 food reply  the same with 5 seconds to answer
+```
+
+The scenarios are the `situation` each phrase is already filed under in
+`graph/*/travel.pl`: `basics`, `street`, `train`, `hotel`, `food`, `shop`
+and `help`. A new scenario is a new word in that column, and a teacher can
+add one with no change to the program.
+
+**Two directions.** *Understand* shows the sentence and asks what it
+means (the clerk, the sign). *Say* shows the meaning and asks for the
+sentence, which is what a traveller has to produce. They are different
+skills: a Japanese speaker will often know "Where is the bathroom?" when
+it is in front of them and not find it when somebody is waiting for it.
+The English track defaults to *say*, the Japanese track to *understand*;
+add `say` or `understand` to choose.
+
+**Replying** is a third way to ask, and the nearest to the street. *Say*
+still hands the student the meaning of what they are about to say. Nobody
+does that in a shop: there, somebody says "Cash or card?" and waits.
+`reply` shows what is said to you, in the language being learned and with
+no translation, and the four options are things to say back:
+
+```
+  REPLY.  Someone says this to you.  What do you say back?  Type the number.
+  Cash or card?
+    1) Card, please.
+    2) Yes, the name is Tanaka.
+    3) I speak a little English.
+    4) Just water, please.
+```
+
+The exchanges are `reply(Cue, Reply)` facts at the foot of
+`graph/en/travel.pl`, between two phrases that are each also understood
+and said like any other. A cue may have several replies and a reply
+several cues. The wrong options are replies to *other* cues, so every
+reply in the file that would do for a cue has to be declared for it, or it
+could turn up as a wrong option that is right; a test asks every reply
+question and fails if one offers two declared answers, which catches a
+missing pool exclusion and cannot catch an exchange nobody declared. Only
+the English list has exchanges so far (19 replies to 19 cues); `street`
+has none, and `:phrases` shows which scenarios do. The clock, the scoring
+and the summary are those of any other round.
+
+**The time attack** is the other half of that problem. The words are known
+and are not *ready*. Everything else in the tutor lets a student think for
+as long as they like, which is right for measuring fluency and the wrong
+thing to practise against. With a clock, each question has `secs` seconds
+from the moment it is on the screen (`:attack` alone is 8; 2 to 60 are
+accepted), counted down on a line above the prompt:
+
+```
+  3 s  ###
+  ->
+```
+
+An answer that has not arrived by then is **wrong** — and so is a *right*
+answer that arrives late. A timeout is recorded as wrong *at the limit*,
+not as a skip (a skip says "I do not know", and they may well have known),
+so it can never make a phrase look fast. On a terminal the question ends
+when the clock does, without waiting for Enter; after a timeout the tutor
+asks for Enter before the next one, so that whatever was half-typed is
+not taken as the next answer. Off a terminal (a pipe, a recording) nothing
+can wake a waiting read, so the answer's own time is checked when it
+arrives instead.
+
+A round is ten phrases, chosen by what was missed last time, then what has
+never been asked, then what has been asked least. It ends with the score,
+the quickest and middle time of the right answers, and the phrases to do
+again; when every one was in time it suggests two seconds less.
+
+**Over the protocol** the same round is `langpop/phrases.start` and
+`langpop/phrases.next`, and the deadline is enforced by the server with the
+network delay it measured taken off — see [The protocol](#the-protocol).
+
+**Nothing in a round touches the ladder.** Answers are journalled in the
+`practice` phase, as `:drill` is: no belief moves, no review is scheduled,
+no criterion changes. Failing at four seconds says something about four
+seconds and not about whether the station is known. `later` is off during
+a round, and so is the one-more-go for a typing slip in a timed one,
+because a clock and a take-back do not go together.
+
 `:goal` says which one is in force and what it asks of the student,
 in a sentence, and lists the choices. `:goal travel` (or `toeic`, `talk`, `read`, `2` — the
 word a person would use) changes it and says what it was, what it is now,
@@ -428,7 +522,7 @@ profile's language stands, and a student the tutor has never met starts in
 Japanese. `--l1` is the companion flag and names the language the student
 already reads, which is a different question: `--lang` is what they are
 learning and therefore the one thing they cannot be assumed to follow. The
-flag is honoured out loud rather than quietly:
+flag is honoured, and the tutor says so:
 
 ```
 Welcome back. Let us continue where we stopped.
@@ -481,8 +575,7 @@ This is the decision that lets one engine teach a syllabary, a sound
 contrast and a sentence pattern, and it is the decision that keeps a
 student's record intact when a spelling is corrected or a second script
 is added. An id minted from a reference source would change when that
-source renumbered, and every belief recorded against it would quietly
-detach.
+source renumbered, and every belief recorded against it would detach.
 
 `graph/schema.pl` states every relation a graph file may contain. Nothing
 outside that list is allowed in.
@@ -505,8 +598,9 @@ outside that list is allowed in.
 | `graph/en/items.pl` | 13 sound contrasts, 12 loanword traps, 12 written confusions | 40 |
 | `graph/en/a1.pl` | 552 A1 words with Japanese glosses, hand-written — 519 content words and the 33 function words that carry the corpus | 552 |
 | `graph/en/a2.pl` | the same for A2, whose count is measured over both, plus 4 grammar patterns | 550 words, 4 patterns |
+| `graph/en/b1.pl` | the same for B1, measured over all three | 1,608 words |
 | `graph/resources.pl` | the catalogue: URLs and check dates, never content | 9 |
-| `graph/*/generated/*.pl` | content imported from reference sources; a build product, never committed | 8,392 items (ja): 2,230 kanji and 6,162 words; for English, facts only: 1,103 pronunciations, 1,069 frequencies |
+| `graph/*/generated/*.pl` | content imported from reference sources; a build product, never committed | 8,392 items (ja): 2,230 kanji and 6,162 words; for English, facts only: pronunciations, inflections and frequencies |
 | `viewer/page.html` | the curator's view of all of it, filled by `dump.p` | — |
 
 1,342 committed items, 9,741 once the imported content is built; 12 ladder
@@ -665,8 +759,8 @@ set has to have been reviewed this period, so nothing passes on a sample.
 `:status` names the items holding a criterion back:
 
 ```
-    to work on (slow or missed at the latest review):
-      recognise(hiragana): は  つ  か  ん  め wrong  こ wrong  (9 not reviewed yet this period)
+    To work on (slow or missed last time) -- :drill practises them:
+      reading hiragana: は  つ  か  ん  め wrong  こ wrong  (9 not reviewed yet this month)
 ```
 
 `:drill` asks exactly those items, now, and says how long each answer took
@@ -794,7 +888,9 @@ student moves up, and the tutor says which criterion it could not ask
 about. A rung of nothing but excuses does not pass.
 
 `langpop/audit` is the same report on the wire, with `"short_by"`
-pre-computed and `"wanted": null` on a criterion that is not a count. No
+pre-computed and `"wanted": null` on a criterion that is not a count.
+`"rungs"` is the second table: each rung, how many criteria it has, and
+the worst blocker on it. No
 session is needed — this is a property of the graph, not of anybody's
 progress. A client that draws a ladder wants it: showing a student
 `kanji(2230)` as a goal they are 0.05% of the way to, when the graph holds
@@ -954,11 +1050,11 @@ content from a reference source](#adding-content-from-a-reference-source).
 Nineteen of those words are written only in kana — はい, こんにちは,
 とても — and have no reading question, because a reading question holds
 one form up and asks for another and they have one form. They are counted
-in the audit's `have` and not in its `askable`, which is the honest place
+in the audit's `have` and not in its `askable`, which is the right place
 for them: a student needs them, and by N5 prompting とても for `totemo`
 would test hiragana rather than vocabulary. A katakana loanword is the
 opposite case and *is* asked, prompted as the katakana and answered in
-romaji, because reading コーヒー as koohii is a genuine exercise that
+romaji, because reading コーヒー as koohii is an exercise that
 learners get wrong.
 
 **N4** holds the next 181 characters and the next 749 words — 284 and 1,572
@@ -1044,7 +1140,10 @@ with other people: work, travel, money, health, school, the law, and the
 verbs and adjectives for change rather than things. The A2 count is
 measured over both files, because a vocabulary criterion counts everything
 at or below its rung, so the thousand words A2 asks for are 519 plus 550
-plus the pre-school dozen. The glosses are hand-written for a reason worth stating, because the
+plus the pre-school dozen. **1,608 B1 words** in `graph/en/b1.pl` take
+the count past B1's 2,500: the words of opinion, the news and the office,
+and the many near-synonyms of what A2 taught (enormous beside huge, award
+beside prize), each given the Japanese word that tells it apart. The glosses are hand-written for a reason worth stating, because the
 obvious shortcut does not work: JMdict read backwards — find the entries
 whose English gloss is `water`, take their Japanese headwords — returns
 水分, お水 and ウォーター and never 水. An exact match on a gloss is not a
@@ -1098,8 +1197,8 @@ A written confusion is deliberately **not another channel of the contrast
 that causes it**. The fourth argument of `mix/4` records the cause and is
 not a `requires` edge to it. A contrast is measured by playing a sound,
 and a reading answer is no evidence of hearing. Keeping them separate is
-what lets the English pre-school rung be finished honestly on a machine
-with no voice.
+what lets the English pre-school rung be finished on a machine with no
+voice.
 
 **12 loanword traps** — English words a Japanese speaker already
 half-knows in katakana, where the katakana meaning is wrong:
@@ -1135,10 +1234,10 @@ rather than a guess about English.
 
 The material picks itself: an item with both an English pronunciation and a
 katakana one, where the katakana takes more beats. The twelve loanword
-traps are exactly that set, which follows from what they were curated for.
+traps are exactly that set, which follows from what they were chosen for.
 
-A learner who answers four has not guessed. They have read the katakana,
-honestly, which is the whole of the katakana problem. So it is recorded as
+A learner who answers four has not guessed. They have read the katakana
+as written, which is the whole of the katakana problem. So it is recorded as
 a near miss rather than as wrong, and the tutor says which count they gave:
 
 ```
@@ -1381,6 +1480,27 @@ corpus(opensubtitles_en, 50000, 725119374).
 Dividing by our own vocabulary would give a figure that only ever goes up
 and would read as progress rather than as coverage.
 
+**A word counts with its inflections.** Nation's 95% is measured over word
+families, which count *said* and *says* with *say*, and the graph teaches
+lemmas. So `import --source agid` reads the inflected forms of every taught
+word from AGID (the Automatically Generated Inflection Database, fetched
+and checksummed, never committed) and writes `inflection/2`:
+
+```prolog
+inflection(e_say, 'said').
+inflection(e_child, 'children').
+```
+
+The frequency import adds each inflection's count to its word's, so it
+must run after `agid` at each level. An inflection is not a form: nothing
+asks for *said* as the answer to *say*. Only forms AGID is sure of are
+taken (verbs and nouns, variant level 0, no tag, no explanation), a form
+that is itself a taught word stays that word's (*left*), and a form two
+taught words claim is credited to neither (*lives*, from *life* and
+*live*). Contraction halves count the same way: `don` for *do*, `'ll` for
+*will* (see `SHARD_OF` in import.p). Together they took English reading
+coverage from 60% to 73% with no word added.
+
 The scale is named in every fact — `opensubtitles_en`, not `frequency` —
 because OpenSubtitles is **dialogue**. Its frequency profile is a good
 basis for `coverage(listening, _)` and a proxy for `coverage(reading, _)`,
@@ -1396,7 +1516,7 @@ coverage(reading, 0.95): 14% of running text, over 519 words
 cover 59% of running text. Our 519 A1 words cover 14%. The difference is
 that the A1 list is nouns, verbs and adjectives — *people, family, water,
 mother* — and coverage lives in function words: `the`, `to`, `a`, `of`,
-`and`. That is not a defect in the list, which was curated to be teachable
+`and`. That is not a defect in the list, which was picked to be teachable
 on day one. It is a fact about what coverage measures. Going from 100 words
 to 519 moved coverage from 5.60% to 13.57%: eight points for four hundred
 content words, against thirteen pronouns worth fifteen points on their own.
@@ -1426,7 +1546,7 @@ gap: 13.57% of the corpus
   3      3.14%   24.42%    the
 
 not in the queue, because there is nothing to teach:
-  23 tokeniser shards, 6.39% of the corpus -- 's 't 'm don 're 'll ...
+  1 tokeniser shards, 0.02% of the corpus -- ain
 ```
 
 Each row is annotated with what a curator needs in order to judge it.
@@ -1434,10 +1554,13 @@ English rows say when a token is probably an inflection of a word already
 taught (`drinking` → *may be a form of e_drink*); Japanese rows carry the
 price tag (`大丈夫` — *needs 2 kanji not in the graph*).
 
-Contraction halves are taken out of the queue and counted under the table,
-because *don't* tokenised into `don` and `'t` is two things nobody can
-teach and they would otherwise hold the top of the report for ever. The
-rule is two closed lists rather than "has an apostrophe": the broader rule
+Contraction halves are not rows of their own: *don't* tokenised into `don`
+and `'t` is two things nobody can teach. Each counts for the word it came
+from (`don` for *do*, `'ll` for *will*): as held when that word is taught,
+and otherwise inside that word's row, which is ranked with it. The
+frequency import credits them the same way, so coverage counts them once
+the word is known. Only `ain` has no word and is listed under the table.
+The rule is two closed lists rather than "has an apostrophe": the broader rule
 caught `'em`, `'cause` and `'bout`, which are real spoken words at a rank a
 curator should see.
 
@@ -1449,7 +1572,7 @@ arrives without its ending — 話す appears as 話, 分かる as 分か — wh
 graph holds the dictionary form. Without stemming, the report lists the
 stem of every verb already taught as a gap. Measured on the Japanese list:
 3.90% of the corpus credited, 5.16% held by a stem and wrongly called
-missing, 9.06% genuinely absent.
+missing, 9.06% absent.
 
 **For Japanese, read the annotations and ignore the shares.** The
 annotation — *needs 2 kanji not in the graph* — is computed from the graph
@@ -1711,6 +1834,13 @@ and `:chart`, `:sheet`, `:zine` inside a session. Everything is A4 SVG —
 `width="210mm" height="297mm"` with a viewBox in tenths of a millimetre —
 so a browser's print comes out on real paper rather than on a 96dpi guess.
 
+Every sheet and the back of the booklet carry `Copyright © 2026 IoTone,
+Inc.`: a printed page leaves the site's footer behind, so it carries the
+notice itself. When `server.p` draws them (`sheet_served`), the line about
+where a page was made drops "on this machine", which is true in the
+terminal and not on a server; the booklet says the answers are the ones
+kept with the student's account instead.
+
 ### The charts are generated from the graph
 
 A kana chart downloaded from somewhere is a picture of somebody else's
@@ -1722,7 +1852,7 @@ because it is the same 138 facts the tutor reads.
 The grid is derived too. A cell's **column** is the last vowel letter of
 its romaji — `ka`→a, `shi`→i, `tsu`→u, `fu`→u — and its **row** is the row
 named in the fact. A hand-placed grid would be a second copy of the table,
-free to disagree with the first, and it would have quietly filled in the ぢ
+free to disagree with the first, and it would have filled in the ぢ
 and づ cells that are supposed to be empty.
 
 The youon sheet derives its 33 combinations the same way: every kana whose
@@ -2183,7 +2313,7 @@ There is no typing version of that question. A student who cannot hear /r/
 from /l/ cannot type the difference either, and asking them to spell it
 would be testing spelling.
 
-Four conditions, all of them load-bearing:
+Four conditions, all of them necessary:
 
 - **A voice must be installed.** Otherwise the criterion goes on saying
   `needs_audio` rather than reporting a listening vocabulary of zero, which
@@ -2240,7 +2370,7 @@ A reading question is never read aloud before it is answered.
 ```
 Aoi> :audio off
   Sound off.  No listening questions until :audio on --
-  whatever needs your ear waits for it.
+  anything asked by ear waits until then.
 ```
 
 `:audio off` is for a library, a train or a sleeping house. While it is off,
@@ -2400,10 +2530,17 @@ shim. `--port N` for TCP, nothing for stdio.
 | `langpop/session.open` / `session.close` | a session is a row, not a process |
 | `langpop/plan` | what is ready now, and why that order |
 | `langpop/next` | the question — **and not its answer**. With `practice: true`, one of the items `:status` names as slow or missed instead; the reply carries `phase: "practice"` and the `limit_ms` it is held to, and its answer is recorded but moves nothing |
-| `langpop/answer` | the judging, which stays on this side |
+| `langpop/answer` | the judging, which stays on this side. In a timed phrase round `action: "timeout"` gives the question up as late |
+| `langpop/phrases` | the scenarios this language has phrases for, how many each holds and how many of those a `reply` round can ask, the round size, the default direction, and the default, least and most `limit_ms` |
+| `langpop/phrases.start` | begin a phrase round: `scenario` (none: all of them), `direction` (`say`, `understand` or `reply`), `limit_ms` (none: no clock). The server picks the phrases and keeps the score |
+| `langpop/numbers` | Japanese only: the topics numbers can be practised by (things, prices, times, dates, lengths, calendar), at any level and unscored, and whether each can be listened to |
+| `langpop/numbers.chart` | a `topic`'s chart to study first: each number with its reading in kana and romaji, `changed` where the rule bends, and its recording |
+| `langpop/numbers.start` | begin a numbers round: `topic`, `direction` (`read` or `listen`). Up to ten different questions, asked with `langpop/phrases.next` |
+| `langpop/phrases.next` | the next question of the round, with its `limit_ms` and `acknowledge: true` when it has a clock; `item: null` and the summary in `round` when the round is over |
+| `langpop/shown` | "the question is on the screen now": the server credits the delay it measured since it sent the question, up to 1.5 s, once per question |
 | `langpop/explain` | the derivation: prerequisites, provenance, belief |
 | `langpop/progress` | the last four weeks: `text` (the lines `:progress` prints) and `days` (answers, right, minutes, typical time, a day each) |
-| `langpop/status` | the level's exit criteria, measured. Each measured criterion carries `to_work_on` (the items whose latest review was slow or wrong, with form, outcome and time) and `not_reviewed` |
+| `langpop/status` | the level's exit criteria, measured. Each measured criterion carries `to_work_on` (the items whose latest review was slow or wrong, with form, outcome and time) and `not_reviewed`. A coverage criterion carries `have` and `want` in percentage points of the corpus, and `measured: false` when no frequency list was imported |
 | `langpop/placement.next` / `placement.report` | find out where they are |
 | `langpop/aids` | which helps are on, and switching them |
 | `langpop/goal` | what the student is learning for; with `goal`, set it. `assumed: true` means nobody has asked them yet. `langpop/status` carries `goal`, `goal_assumed` and `outside_goal` |
@@ -2431,6 +2568,43 @@ client that could send `latency_ms: 1` would make the speed half of each one
 worthless. The reply says which clock was used (`latency_source: "server"`),
 and the client's own figure is a fallback for a caller that never asked a
 question — a batch import, a test.
+
+**A deadline is the server's too, less the delay the server measured.** A
+phrase round started with `limit_ms` is the time attack: an answer that is
+not in by the deadline is recorded wrong at the limit, whether or not it
+was right. A phone is not a terminal, though — the question takes time to
+arrive and be drawn, and at four seconds a phrase half a second of network
+is an eighth of the test. The client's own stopwatch cannot be the fix, for
+the reason above. So the client says *when* and the server does the
+measuring:
+
+```
+client                                server
+  | -- langpop/phrases.next -------->  |   clock starts at the send
+  | <------- question, limit_ms ------ |
+  |  (draws it)                        |
+  | -- langpop/shown --------------->  |   delay = now - send, capped at 1500 ms
+  |  (student thinks)                  |
+  | -- langpop/answer -------------->  |   time = now - send - delay
+```
+
+The time from the send to the acknowledgement arriving is one whole round
+trip plus the drawing, and the answer's trip back is the one the
+acknowledgement already made, so what is left is the time the student had
+the question in front of them. A client that sat on the acknowledgement
+would be buying thinking time, which is why the credit is capped and given
+once: an ordinary delay is under the cap, and a padded one gains at most
+a second and a half. A client that never acknowledges is timed from the
+send. The answer's reply carries `late`, `delay_credit_ms`, the
+`latency_ms` that was recorded and the round so far.
+
+Two more things close the remaining doors. Asking for the next question
+without answering a timed one records it as late, so a question cannot be
+looked at for free. And `action: "timeout"` is taken at the client's word,
+because it is an admission and not a claim: the only thing it can do to
+the record is make it worse. That is what a client sends when its own
+on-screen countdown reaches zero. The reference client (`./langpop client`)
+does all of this for `:phrases` and `:attack`.
 
 The one clock the client *does* own is the sitting: `:time` says how long
 this session has run and how many questions were answered in it. That is not
@@ -2474,7 +2648,7 @@ nothing, and neither does typing at it.
 
 **The tier is decided from the evidence, not chosen.** A client reports `ok`
 or `17/20`; the server decides that the first is tier 3 and the second tier
-2. Anything else is refused rather than quietly filed as compliance, because
+2. Anything else is refused rather than filed as compliance, because
 `"18 out of 20"` written without a slash means a result, and recording it as
 "I did it" would throw the number away and cap the item at 0.50 without
 saying so.
@@ -2610,7 +2784,7 @@ An absent claim is still not an empty one, and that holds per block: a
 gets the old behaviour, while `{"image": {"show": []}}` is a client saying
 *I am here and I have no screen for this*. The TUI says exactly that —
 `tools/term-image.py` exists and could change the answer, but until the
-client actually calls it the honest claim is none.
+client actually calls it the correct claim is none.
 
 **`l1` rides on `session.open` too** — the protocol's spelling of `--l1`,
 naming the language the student reads glosses in, beside the `language` at
@@ -2643,7 +2817,7 @@ right position. That collides with *the answer never leaves*, so it is a
 permanent limit and not a missing feature. **Client TTS for exposure
 (`:say`), server-delivered sound for measurement.**
 
-**The seam that remains.** A `tts` claim is therefore carried and *not
+**The boundary that remains.** A `tts` claim is therefore carried and *not
 trusted*: it is right for playing a word the student is already looking at,
 and can never serve a listening question.
 
@@ -2653,7 +2827,7 @@ Errors are typed, so a client can tell a mistake it made from a bug in here:
 style does not exist yet, `-32006` too large to hand over this way.
 
 `client.p` holds no graph, no beliefs and no judgement — 566 lines of asking,
-printing and one clock. That is the only honest test of an API: the reference client
+printing and one clock. That is what tests an API: the reference client
 has no private door.
 
 ### The teacher is allowed to misremember
@@ -2754,6 +2928,8 @@ arrows into nothing.
 | `:status` | this level's exit criteria, measured, and which aids are off |
 | `:progress` | the last four weeks as sparklines: days studied, minutes, questions, accuracy, speed, and the trend |
 | `:drill` | practise the items `:status` names as slow or missed; unscored, and each answer is timed against its limit. `:drill 10` asks ten |
+| `:phrases [scenario] [say\|understand\|reply]` | practise the trip phrases of one scenario, ten at a time, with no course to follow and no clock. `reply` shows what someone says to you and asks for your answer. With no argument: the scenarios. Unscored |
+| `:attack [secs] [scenario] [say\|understand\|reply]` | the same against a clock: `secs` seconds a phrase (default 8, 2 to 60), and no answer in time is wrong. Unscored |
 | `:place` | find out where they are, rather than ask |
 | `later` | *at a question:* put it off until later this session |
 | `:oops` | that answer was an accident — take it back and ask again later |
@@ -3053,7 +3229,7 @@ thousands of words rather than a rule.
 `./langpop client` are the same engine, and `:time` is now in both. The
 in-process tutor also has `:place`, `:oops`, `:aids`, `:sheet`, `:chart`,
 `:zine`, `:say`, `:rate`, `:mic`, `:speak` and `:level`, none of which the
-client offers — and that direction is the honest test of the API rather than
+client offers — and that direction is the test of the API rather than
 an oversight: each is a protocol method the reference client has not been
 given a reason to call yet.
 
@@ -3093,3 +3269,16 @@ rule reads evidence recorded seconds ago, in a property table, without
 knowing that it is not consulting a database. The graph travels the other way
 by the same route: every query in `langpop.p` is a term built with
 `prolog_maketerm`, so there are no query strings anywhere.
+
+## Licence
+
+Copyright (c) 2026 IoTone, Inc. Released under the MIT License; see
+[LICENSE](LICENSE).
+
+The dictionaries and word lists that `import` reads are not in this
+repository and keep their own licences, listed in the table under
+[Adding content from a
+reference source](#adding-content-from-a-reference-source). What
+`import` builds from them, in `graph/*/generated/`, carries those licences
+too, so passing on a built copy means following them. The dictionary excerpts
+in `tests/fixtures/` are covered by the notices beside them.

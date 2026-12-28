@@ -10,7 +10,7 @@
 % claim -- a band needs a total AND a minimum in each section -- and only
 % B2's floors have been verified here against the ETS mapping document.
 % The other floors are deliberately absent rather than guessed: a floor
-% invented by the engine would quietly fail a student who had passed.
+% invented by the engine would fail a student who had passed.
 
 ladder(en, 0, preschool).
 ladder(en, 1, a1).
@@ -34,6 +34,12 @@ level_means(en, a2, 'elementary English: everyday words for work, travel, money 
 level_means(en, b1, 'intermediate English: enough for most everyday situations').
 level_means(en, b2, 'upper-intermediate English: the level most employers ask for').
 level_means(en, c1, 'advanced English').
+
+% criterion_means(Lang, Criterion, Plain) -- see graph/ja/ladder.pl.
+criterion_means(en, sound_contrasts,     'hearing r from l, v from b, and the other pairs').
+criterion_means(en, no_katakana_reading, 'English words that do not mean their katakana').
+criterion_means(en, final_consonants,    'ending a word without an extra vowel').
+criterion_means(en, written_confusions,  'telling apart words that sound alike').
 
 % band(Lang, Level, TotalMin, TotalMax)
 band(en, a1, 120, 225).
@@ -70,7 +76,7 @@ exit(en, preschool, written_confusions,    0.85, 4000).
 
 % --- Counts, by channel ---------------------------------------------------
 % graph/ja/ladder.pl argues this at length and the argument is the same
-% here, with one difference worth noting: this ladder was already built
+% here, with one difference: this ladder was already built
 % with the counterweight, since coverage(reading, _) and
 % coverage(listening, _) below are not counts at all.  Only the one
 % vocabulary criterion needed splitting.

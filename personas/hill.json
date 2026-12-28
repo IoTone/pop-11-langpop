@@ -45,6 +45,10 @@
     "Again.",
     "Once more."
   ],
+  "timeup": [
+    "Time.",
+    "Out of time -- the words must be ready sooner."
+  ],
   "slip": [
     "Typo!  Please try again."
   ],

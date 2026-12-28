@@ -83,7 +83,7 @@ meaning to be:
 Asked directly, because it is where anyone already running local models
 starts: *we have ollama and llama.cpp, can they do this?*
 
-**No, and the reason is instructive.** `llama.cpp` genuinely takes audio
+**No, because what they do is transcribe.** `llama.cpp` takes audio
 now — [`libmtmd`](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md)
 and `llama-server`'s `input_audio` content parts, with pre-quantized
 GGUFs for Ultravox 0.5 1B and 8B ([PR
@@ -289,7 +289,7 @@ both are cheap now and awkward to retrofit.
 Ordering note, answering §6's one remaining question by recommendation
 rather than by asking: **Japanese mora before English contrasts.** Not
 because it matters more — the English gap is the mountain — but because
-Stage 2 needs the seam, the tier, the side-car, the cache and the mic
+Stage 2 needs the interface, the tier, the side-car, the cache and the mic
 path all working, and Stage 1 exercises every one of them against a
 **verdict that is already known to be correct**. `lp_morae/1` computes
 the right answer today. Stage 1 is therefore the only stage that can be
@@ -385,7 +385,7 @@ one criterion away from exitable for the whole of the project's life, and
 that criterion was parked behind a microphone it never needed.
 
 Four conditions, named because each is a way to be unfair: a voice must
-be installed (otherwise the honest answer is still `needs_audio`, not a
+be installed (otherwise the answer is still `needs_audio`, not a
 listening vocabulary of zero); the audio must already be **cached**
 (asking never synthesises); at the **normal rate** (the rate note above);
 and it must actually **play** — a question that could not be played is not
@@ -398,7 +398,7 @@ to swap the stimulus of — so it is asked through the two words it keeps
 apart: `pair(Contrast, A, B)`, 29 pairs over 8 of the 12 contrasts, play
 one and ask which. Shaped as `listen_pick`, so no client needs a new arm.
 
-The four without pairs are honest absences — `s_final` (*need* against
+The four without pairs are absent for good reason — `s_final` (*need* against
 *need-o* is not two words), `s_stress` (one spelling, so the question
 would offer the same option twice), `s_schwa` and `s_rhythm` (properties
 of an utterance). `--audit` now reads `ok -- 4 of 12 cannot be asked`,
@@ -457,7 +457,7 @@ a lesson: **before marking anything `needs_audio`, say out loud what the
 student would have to DO.** If the answer can be typed or picked, it is
 not an audio problem. Only *produce* survives that test.
 
-### Stage A — the seam and the tier — **shipped**
+### Stage A — the interface and the tier — **shipped**
 
 **Built 2026-10-21.** `MACHINE_CAP = 0.77`, tier 5 in `lp_record`, the
 `speak` channel (appended to every kind, so no gate channel moved), the
@@ -613,7 +613,7 @@ now `ok`.
 | **knowing** how many beats きって has | nothing | **done** |
 | **producing** three beats when you say it | a microphone | this stage |
 
-What is left is production only, and it is still the cheapest honest
+What is left is production only, and it is still the cheapest correct
 verdict in the audio space:
 
 - **no phoneme model and no new download** — mora boundaries from the
@@ -654,8 +654,8 @@ The old Stage 3 was *run the hosted API once against a held-out set to
 find out how far off we are.* Ruling out the hosted path **removes our
 only external ground truth**, and that is the real price of local-only —
 not accuracy, but the absence of anything to check accuracy against. A
-threshold set by assertion is how a measurement instrument quietly
-becomes decoration.
+threshold set by assertion is how a measurement instrument becomes
+decoration without anyone noticing.
 
 Two substitutes, in order of preference:
 

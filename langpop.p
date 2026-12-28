@@ -85,6 +85,11 @@ uses utf8;
 vars langpop_dir;
 sys_fname_path(popfilename) -> langpop_dir;
 
+;;; How a number reads with a counter (3分 さんぷん).  Pure and small, so
+;;; it is always loaded: the counter items in graph/ja/counting.pl are
+;;; asked through it.
+pop11_compile(langpop_dir <> 'count.p');
+
 ;;; Fail with a sentence, not a mishap.  Two of the libraries this
 ;;; program leans on are younger than most installed Poplogs: lib/json
 ;;; grew json_object on 2026-10-01, and lib/jsonrpc (which server.p
@@ -126,7 +131,7 @@ vars procedure (
     lp_lower, lp_edit, lp_level_index, lp_asked, lp_learner_lang,
     lp_question, lp_place_seen, lp_place_levels, lp_renderable,
     lp_probeable, lp_askable_here, lp_secs, lp_load_audio, lp_show_sheet,
-    lp_langs, lp_drillable_on,
+    lp_langs, lp_drillable_on, lp_count_hear_part, lp_item_salt,
     ;;; audio.p
     lp_audio_ready, lp_audio_slug, lp_audio_path_of, lp_audio_path,
     lp_audio_play_bg, lp_audio_play, lp_audio_text, lp_recorder,
@@ -173,6 +178,16 @@ vars
     lp_glosspool = newproperty([], 16, false, "perm"),
     lp_confs    = newproperty([], 256, [], "perm"),     ;;; item -> [[other why] ...]
     lp_skanjis  = newproperty([], 64, false, "perm"),   ;;; word -> kanji spelling
+    lp_situs    = newproperty([], 64, false, "perm"),   ;;; phrase -> its situation
+    lp_writtens = newproperty([], 64, false, "perm"),   ;;; phrase -> as written, with kanji
+    lp_phrase_goals = newproperty([], 64, "travel", "perm"), ;;; phrase -> the goal it is for
+    lp_manner_whys = newproperty([], 32, false, "perm"), ;;; manner -> why
+    lp_manner_asks = newproperty([], 32, [], "perm"),    ;;; -> [{ask right wrongs} ...]
+    lp_nears = newproperty([], 64, [], "perm"), ;;; phrase -> ones too close to it
+    lp_goals_open = false,                  ;;; lang -> may learn for business, or not yet known
+    lp_counts   = newproperty([], 32, false, "perm"),   ;;; counter item -> count.p name
+    lp_cues     = newproperty([], 64, [], "perm"),      ;;; reply -> what it answers
+    lp_replies  = newproperty([], 64, [], "perm"),      ;;; cue -> what answers it
     lp_beliefs  = newproperty([], 1024, 0.0, "perm"),
     ;;; bkey -> {stage due}, the review ladder.  Up here with the other
     ;;; student state because the undo path, which is above the ladder
@@ -279,6 +294,7 @@ enddefine;
 ;;;   photo     [see]             a picture is looked at
 ;;;   pattern   [produce]         a pattern is produced
 ;;;   phrase    [read hear]       a sentence for a trip, by meaning
+;;;   counter   [read]            how a number reads with it (count.p)
 ;;;   skill     [read]            a roll-up over whatever it requires
 ;;; `speak` is SAYING it, and it is not `produce`.  produce is composing
 ;;; a sentence, which a pattern item asks for and a keyboard can answer;
@@ -339,6 +355,10 @@ define lp_channels(item) -> chs;
     elseif k == "photo"    then [see]
     elseif k == "pattern"  then [produce]
     elseif k == "phrase"   then [read hear]
+    ;;; Read for now: 3分 shown, its reading chosen.  Heard comes with
+    ;;; the number recordings (docs/langpop-business-and-counting.md).
+    elseif k == "counter"  then
+        if lp_count_hear_part(item) then [hear] else [read] endif
     elseif k == "word"     then [read hear speak]
     elseif k == "grapheme" then
         if lp_kana_heard(item) then [read hear speak] else [read speak] endif
@@ -439,7 +459,7 @@ define lp_cap_play() -> yes;
 enddefine;
 
 ;;; The languages the CLIENT can synthesise for itself.  Carried now and
-;;; NOT YET TRUSTED for askability, which is the honest half of this
+;;; NOT YET TRUSTED for askability, which is the cautious half of this
 ;;; change: lp_hear_question refuses to ask a word until a wav for it is
 ;;; cached at the normal rate, and that cache is on the server.  So a
 ;;; browser that says 日本語 perfectly well still gets no listening
@@ -543,7 +563,7 @@ enddefine;
 ;;; other path in the graph.  Resolving it through find_dir() rather
 ;;; than trusting the working directory is what lets the server be
 ;;; started from anywhere -- the same fix c9a72f0 made for the graph
-;;; files themselves, which this would otherwise have quietly undone.
+;;; files themselves, which this would otherwise have undone.
 define lp_photo_file(item) -> path;
     lvars item, rel = lp_photos(item);
     ;;; A quoted atom comes back from Prolog as a WORD, not a string, and
@@ -694,7 +714,7 @@ enddefine;
 ;;; would have gone straight back to locking the whole English ladder.
 ;;; That is the defect 570849c fixed, re-entering by the back door.
 ;;;
-;;; The honest test was never about the channel in the abstract: it is
+;;; The right test was never about the channel in the abstract: it is
 ;;; whether THIS ITEM can be asked about at all.  A prerequisite nothing
 ;;; can check does not hold the door shut, and it makes no difference
 ;;; whether the reason is a missing microphone or a missing probe.
@@ -779,7 +799,7 @@ enddefine;
 ;;; tv is `yes` for a statement true of the photograph and `no` for one
 ;;; plainly false of it.  Both are kept, and both are content: a
 ;;; distractor that has been checked against the picture is as much a
-;;; curated fact as the key is.
+;;; hand-picked fact as the key is.
 define :prolog lp_depict/3(i, tv, t, contn);
     lvars i, tv, t, contn, id = prolog_deref(i);
     ;;; The statement is stored as a STRING.  A quoted atom derefs to a
@@ -793,6 +813,88 @@ enddefine;
 define :prolog lp_skanji/2(i, k, contn);
     lvars i, k, contn, id = prolog_deref(i);
     unless id == "none" then prolog_deref(k) -> lp_skanjis(id) endunless;
+    chain(contn);
+enddefine;
+
+;;; situation/2 from graph/*/travel.pl: where a phrase is used.  What
+;;; lets a student ask for the trains and nothing else.
+define :prolog lp_situ/2(i, sit, contn);
+    lvars i, sit, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(sit) -> lp_situs(id) endunless;
+    chain(contn);
+enddefine;
+
+;;; written/2 and phrase_goal/2 from graph/ja/business.pl.
+define :prolog lp_written_as/2(i, w, contn);
+    lvars i, w, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_full_deref(w) sys_>< '' -> lp_writtens(id) endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_manner_why_is/2(i, w, contn);
+    lvars i, w, contn, id = prolog_deref(i);
+    unless id == "none" then
+        prolog_full_deref(w) sys_>< '' -> lp_manner_whys(id)
+    endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_manner_ask_is/6(i, a, r, x, y, z, contn);
+    lvars i, a, r, x, y, z, contn, id = prolog_deref(i), w;
+    unless id == "none" then
+        lp_manner_asks(id) <> [% {% prolog_full_deref(a) sys_>< '',
+            prolog_full_deref(r) sys_>< '',
+            [% for w in [% x, y, z %] do
+                   prolog_full_deref(w) sys_>< '' -> w;
+                   if w /= '' then w endif
+               endfor %] %} %] -> lp_manner_asks(id);
+    endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_near_phrase/2(a, b, contn);
+    lvars a, b, contn;
+    prolog_deref(a) -> a; prolog_deref(b) -> b;
+    unless a == "none" then
+        b :: lp_nears(a) -> lp_nears(a);
+        a :: lp_nears(b) -> lp_nears(b);
+    endunless;
+    chain(contn);
+enddefine;
+
+define :prolog lp_phrase_goal_is/2(i, g, contn);
+    lvars i, g, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(g) -> lp_phrase_goals(id) endunless;
+    chain(contn);
+enddefine;
+
+;;; counter/2 from graph/ja/counting.pl: which of count.p's counters an
+;;; item is, or `calendar` for working out a date.
+define :prolog lp_counter_item/2(i, name, contn);
+    lvars i, name, contn, id = prolog_deref(i);
+    unless id == "none" then prolog_deref(name) -> lp_counts(id) endunless;
+    chain(contn);
+enddefine;
+
+;;; For check(graph): does count.p know this counter?
+define :prolog lp_count_is/1(name, contn);
+    lvars name, contn, n = prolog_deref(name);
+    if lp_count_known(n)
+    or member(n, [hear_numbers hear_times hear_dates hear_lengths]) then
+        chain(contn)
+    endif;
+enddefine;
+
+;;; reply/2 from the same lists: `cue` is said to the traveller and
+;;; `reply` is something they can say back.  Kept both ways round -- the
+;;; drill needs a reply's cues to ask it and a cue's replies to keep
+;;; every one of them out of the wrong options.
+define :prolog lp_reply/2(c, r, contn);
+    lvars c, r, contn, cue = prolog_deref(c), ans = prolog_deref(r);
+    unless cue == "none" then
+        lp_cues(ans) <> [^cue] -> lp_cues(ans);
+        lp_replies(cue) <> [^ans] -> lp_replies(cue);
+    endunless;
     chain(contn);
 enddefine;
 
@@ -887,8 +989,11 @@ enddefine;
 lconstant GRAPH_FILES = ['graph/schema.pl' 'graph/resources.pl'
                          'graph/ja/ladder.pl' 'graph/ja/kana.pl'
                          'graph/ja/items.pl' 'graph/ja/travel.pl'
+                         'graph/ja/counting.pl'
+                         'graph/ja/business.pl'
                          'graph/en/ladder.pl' 'graph/en/items.pl'
                          'graph/en/a1.pl' 'graph/en/a2.pl'
+                         'graph/en/b1.pl'
                          'graph/en/travel.pl'
                          'graph/en/photos.pl'];
 
@@ -923,9 +1028,14 @@ lconstant GRAPH_GENERATED = ['graph/ja/generated/n5-kanji.pl'
                              'graph/ja/generated/n1-kanji.pl'
                              'graph/en/generated/a1-sounds.pl'
                              'graph/en/generated/preschool-sounds.pl'
+                             'graph/en/generated/a1-inflections.pl'
                              'graph/en/generated/a1-frequency.pl'
                              'graph/en/generated/a2-sounds.pl'
-                             'graph/en/generated/a2-frequency.pl'];
+                             'graph/en/generated/a2-inflections.pl'
+                             'graph/en/generated/a2-frequency.pl'
+                             'graph/en/generated/b1-sounds.pl'
+                             'graph/en/generated/b1-inflections.pl'
+                             'graph/en/generated/b1-frequency.pl'];
 
 define lp_generated_files() -> l; lvars l = GRAPH_GENERATED; enddefine;
 
@@ -938,7 +1048,7 @@ define lp_generated_files() -> l; lvars l = GRAPH_GENERATED; enddefine;
 ;;; graph/*/generated/*.pl aside and back by hand, and that is a shell
 ;;; dance with a hole in it: a restore that puts the English files in the
 ;;; Japanese directory leaves a tree that still loads, still passes
-;;; --check with the same item count, and quietly drops 28 checks,
+;;; --check with the same item count, and drops 28 checks without a word,
 ;;; because a generated file that is not where the manifest says is
 ;;; indistinguishable from one that was never built.  It happened here,
 ;;; and the `ls | wc -l` that was meant to confirm the restore is what
@@ -947,6 +1057,13 @@ define lp_generated_files() -> l; lvars l = GRAPH_GENERATED; enddefine;
 ;;; So it is a switch now, and the files stay where they are.
 define lp_no_content() -> yes;
     lvars v = systranslate('LANGPOP_NO_CONTENT'), yes;
+    (v and v /= '' and v /= '0' and true) -> yes;
+enddefine;
+
+;;; THE DRAFTS, for trying phrases no native speaker has passed yet
+;;; (graph/ja/business.pl).  Off unless asked for: never for students.
+define lp_drafts_on() -> yes;
+    lvars v = systranslate('LANGPOP_DRAFTS'), yes;
     (v and v /= '' and v /= '0' and true) -> yes;
 enddefine;
 
@@ -961,6 +1078,7 @@ define lp_load_except(skip);
         unless s then mishap(langpop_dir <> f, 1, 'langpop: graph file missing') endunless;
         src <> '\n% ==== ' <> f <> '\n' <> s -> src;
     endfor;
+    if lp_drafts_on() then src <> '\ndrafts(on).\n' -> src endif;
     for f in GRAPH_GENERATED do
         nextif(lp_no_content());
         nextif(skip and f = skip);
@@ -990,6 +1108,9 @@ define lp_ask(/* args */ name, arity) -> answers;
     rev(lp_taken) -> answers;
 enddefine;
 
+;;; Worded from the graph, cached, and dropped whenever it is reloaded.
+vars lp_crit_words = false, lp_crit_words_for = false, lp_trap_picks = false;
+
 define lp_index();
     ;;; The properties are cleared and not merely overwritten.  index/0
     ;;; only ever ASSIGNS, so a second load left every item of the first
@@ -1003,12 +1124,21 @@ define lp_index();
     clearproperty(lp_glosspool);
     false -> lp_photos_ready;
     clearproperty(lp_skanjis);
+    clearproperty(lp_situs);
+    clearproperty(lp_writtens); clearproperty(lp_phrase_goals);
+    clearproperty(lp_nears);
+    clearproperty(lp_manner_whys); clearproperty(lp_manner_asks);
+    false -> lp_goals_open;
+    clearproperty(lp_counts);
+    clearproperty(lp_cues);
+    clearproperty(lp_replies);
     clearproperty(lp_ranks);
     [] -> lp_items; [] -> lp_ladders; [] -> lp_exits; [] -> lp_rsrc;
     [] -> lp_gens;
     false -> lp_edges_ready;
     clearproperty(lp_crit_cache);
     clearproperty(lp_place_cache);
+    false -> lp_crit_words; false -> lp_trap_picks;
     false -> lp_kanji_map_ready;
     lp_ask("index", 0).erase;
     rev(lp_items) -> lp_items;
@@ -1071,23 +1201,36 @@ enddefine;
 ;;; What the student may be taught next, out of ready/4 -- and then the
 ;;; one thing ready/4 cannot know, which is what they are learning FOR.
 ;;;
-;;; A PHRASE IS FOR A TRIP (graph/ja/travel.pl).  Under any other goal
-;;; it is left out, so the exam student's plan is what it was before
-;;; there were phrases.  Under `travel` the phrases go to the FRONT:
+;;; A PHRASE IS FOR A TRIP (graph/ja/travel.pl) OR FOR WORK
+;;; (graph/ja/business.pl), and under any goal but its own it is left
+;;; out, so the exam student's plan is what it was before there were
+;;; phrases.  Under its own goal the phrases go to the FRONT:
 ;;; lp_choose breaks a tie in plan order, and a traveller with eight
 ;;; hundred N5 words ready and a flight on Friday wants "which platform"
 ;;; before the eight hundredth noun.
 vars procedure (lp_goal, lp_kind);
+
+;;; Is this phrase one the student's goal is for?
+define lp_phrase_wanted(i) -> yes;
+    lvars i, yes = lp_phrase_goals(i) == lp_goal();
+enddefine;
+
 define lp_plan() -> items;
     lvars items, i, ph, rest;
     lp_ask(lp_user, lp_lang, lp_level, "plan", 3) -> items;
     ;;; built in one pass each: appending item by item is quadratic, and
     ;;; an N5 plan is eight hundred items long, asked for every question
-    [% for i in items do if lp_kind(i) == "phrase" then i endif endfor %] -> ph;
-    returnif(ph == []);
-    [% for i in items do unless lp_kind(i) == "phrase" then i endunless endfor %]
-        -> rest;
-    if lp_goal() == "travel" then ph <> rest else rest endif -> items;
+    [% for i in items do
+           if lp_kind(i) == "phrase" and lp_phrase_wanted(i) then i endif
+       endfor,
+       ;;; the politeness of them once the phrases themselves are listed
+       for i in items do
+           if lp_kind(i) == "manner" and lp_phrase_wanted(i) then i endif
+       endfor %] -> ph;
+    [% for i in items do
+           unless lp_kind(i) == "phrase" or lp_kind(i) == "manner" then i endunless
+       endfor %] -> rest;
+    ph <> rest -> items;
 enddefine;
 
 ;;; A term printed the way Prolog wrote it, without pulling in the
@@ -1108,7 +1251,7 @@ define lp_term_str(t) -> s;
 enddefine;
 
 ;;; ------------------------------------------------------------- evidence
-;;; Latency is load-bearing here -- every pre-school exit criterion has a
+;;; Latency is essential here -- every pre-school exit criterion has a
 ;;; millisecond budget -- so it needs a REAL clock and not a CPU one.
 ;;; systime() is CPU time and barely moves while we wait for a human to
 ;;; type; sys_microtime() is microseconds of wall clock since the epoch
@@ -1122,8 +1265,8 @@ enddefine;
 
 ;;; -------------------------------------------------------------- muted
 ;;; A LISTENING QUESTION PLAYED INTO A MUTED SPEAKER is asked of a
-;;; student who heard nothing, and the answer -- a guess, or an honest "I
-;;; do not know" -- is filed against them.  lp_drill already refuses to
+;;; student who heard nothing, and the answer -- a guess, or "I do not
+;;; know" -- is filed against them.  lp_drill already refuses to
 ;;; mark a question it could not PLAY; a muted machine plays perfectly,
 ;;; to nobody.  The first report of "the audio is broken" on this tutor
 ;;; was a muted laptop.
@@ -1331,7 +1474,7 @@ enddefine;
 ;;; the importer from KANJIDIC's dot notation.  The brackets are ASCII
 ;;; in an otherwise-kana string, so the two procedures that need the
 ;;; semantics can parse them and everything that just prints the form
-;;; is honest for free.
+;;; is correct for free.
 define lp_kun_parts(g) -> (whole, stem);
     lvars g, i, c, whole = false, stem = false;
     g sys_>< '' -> g;
@@ -1380,7 +1523,7 @@ enddefine;
 ;;; build can draw a chart of.
 ;;;
 ;;; ASKED OF THE GRAPH, not written as `lp_lang == "ja"`.  A chart is a
-;;; picture of a set of grapheme items, so the honest question is
+;;; picture of a set of grapheme items, so the right question is
 ;;; whether this language HAS any -- which is the same move
 ;;; lp_place_axes makes when it derives the placement axes from the
 ;;; declared exit criteria rather than from a list of scripts.  A
@@ -1531,20 +1674,42 @@ enddefine;
 ;;; aside, and the words come by ear on every second question instead
 ;;; of every fourth.  A profile that says `everyday` reads as
 ;;; conversation, which is the word she chose.
+;;;
+;;; AND BUSINESS, the fifth: a trip's shape and a job's phrases.  Both
+;;; channels, conversation's time, no end short of the ladder's.  In
+;;; Japanese only, and offered only once there are phrases enough to ask
+;;; about: one question needs four, and until a native speaker has
+;;; passed them there are none.
 lconstant GOALS = [exam travel conversation reading],
+          BUSINESS_NEEDS = 4,
           GOAL_SLACK = 1.5,
           TRAVEL_SLACK = 2;
 
 vars lp_goals = newproperty([], 4, false, "perm"),   ;;; lang -> goal
      lp_goal_log = [];                  ;;; [{lang goal when_ms} ...]
 
-define lp_goal_names() -> l; lvars l = GOALS; enddefine;
+define lp_goal_names() -> l;
+    lvars l = GOALS, i, n, ln;
+    unless lp_goals_open then
+        ;;; asked for every item of a plan, so counted once a load
+        newproperty([], 4, 0, "perm") -> lp_goals_open;
+        for i in lp_items do
+            if lp_kind(i) == "phrase" and lp_phrase_goals(i) == "business" then
+                lp_ilang(i) -> ln;
+                lp_goals_open(ln) + 1 -> lp_goals_open(ln);
+            endif
+        endfor;
+    endunless;
+    if lp_goals_open(lp_lang) >= BUSINESS_NEEDS then l <> [business] -> l endif;
+enddefine;
 
 ;;; The one on file for this language, or false: never asked.
 define lp_goal_set_for() -> g; lvars g = lp_goals(lp_lang); enddefine;
 
 define lp_goal() -> g;
     lvars g = lp_goals(lp_lang) or "exam";
+    ;;; on file from when it was offered, and no longer
+    if g == "business" and not(member(g, lp_goal_names())) then "exam" -> g endif;
 enddefine;
 
 define lp_goal_channels(g) -> chs;
@@ -1592,6 +1757,7 @@ define lp_goal_why(g) -> s;
         if lp_lang == "ja" then 'a test (JLPT)' else 'a test (TOEIC)' endif
     elseif g == "travel"       then 'a trip: signs, tickets, simple questions'
     elseif g == "conversation" then 'talking with people'
+    elseif g == "business"     then 'work: customers, business cards, introductions'
     else                            'reading: books, mail, the web'
     endif -> s;
 enddefine;
@@ -1613,6 +1779,10 @@ define lp_goal_means(g) -> s;
         'To finish a level you need the listening skills only, and words '
         <> 'come by ear twice as often.  Reading is still asked and still '
         <> 'shown, and you get half as long again to answer.'
+    elseif g == "business" then
+        'To finish a level you need every skill, reading and listening, '
+        <> 'and you get half as long again to answer.  The phrases of work '
+        <> 'come first.'
     else
         'To finish a level you need the reading skills only.  Listening is '
         <> 'still asked and still shown, and you get half as long again to answer.'
@@ -1626,7 +1796,11 @@ define lp_goal_parse(s) -> g;
     ;;; Strings, compared with =.  A list of words would hold the
     ;;; INTEGER 1 where consword('1') is a word, and never match it.
     uppertolower(s) -> s;
-    if     member(s, ['exam' 'test' 'toeic' 'jlpt' 'eiken' 'work' 'job'
+    ;;; `work` meant the TOEIC while there was no goal for work, and still
+    ;;; does wherever this one is not offered.
+    if member(s, ['business' 'work' 'job' 'office' '5' 'e'])
+    and member("business", lp_goal_names()) then "business"
+    elseif member(s, ['exam' 'test' 'toeic' 'jlpt' 'eiken' 'work' 'job'
                       'score' '1' 'a']) then "exam"
     elseif member(s, ['travel' 'trip' 'holiday' 'vacation' 'tourist'
                       '2' 'b']) then "travel"
@@ -1640,7 +1814,7 @@ enddefine;
 
 define lp_goal_set(g) -> ok;
     lvars g, ok = false;
-    returnunless(member(g, GOALS));
+    returnunless(member(g, lp_goal_names()));
     true -> ok;
     returnif(lp_goals(lp_lang) == g);
     g -> lp_goals(lp_lang);
@@ -1676,7 +1850,7 @@ define lp_goal_show();
               else '\n  (my assumption: you have not told me)' endif %]);
     lp_goal_say_means(lp_goal());
     printf('\n  The choices:\n');
-    for g in GOALS do
+    for g in lp_goal_names() do
         g sys_>< '' -> nm;
         until length(nm) >= 12 do nm <> ' ' -> nm enduntil;
         printf('    :goal %p %p\n', [% nm, lp_goal_why(g) %]);
@@ -1769,6 +1943,12 @@ enddefine;
 define lp_slip(typed, answers) -> yes;
     lvars typed, answers, a, t, yes = false;
     returnif(typed = '' or not(typed)) (false -> yes);
+    ;;; A NUMBER IS NOT A TYPO.  9:31 for 9:30 and 14 for 15 are one key
+    ;;; away and are the mistake the question is there to find.
+    for a in answers do
+        a sys_>< '' -> a;
+        returnif(datalength(a) > 0 and a(1) >= `0` and a(1) <= `9`);
+    endfor;
     for a in answers do
         a sys_>< '' -> a;
         lp_typo_tol(max(length(typed), length(a))) -> t;
@@ -1854,7 +2034,7 @@ vars lp_day_ms = 86400000;
 ;;; THE PERIOD, and why it is not a calendar month.
 ;;;
 ;;; Scoring that counts forever cannot be recovered from: a month of
-;;; honest beginner mistakes sits in the denominator of a 0.90 criterion
+;;; ordinary beginner mistakes sits in the denominator of a 0.90 criterion
 ;;; for the rest of the student's life, and the only cure is grinding
 ;;; thousands of answers on material they already know.  So the reading
 ;;; resets -- the READING, not the record.  The journal stays exactly as
@@ -2299,7 +2479,7 @@ define lp_schedule_advice() -> advice;
     returnif(worked * 2 >= elapsed);
     lp_period_sessions() -> (n, minutes);
     if n == 0 then
-        ;;; Nothing at all this period: the smallest honest thing to ask
+        ;;; Nothing at all this period: the smallest thing to ask
         ;;; for, rather than a schedule built out of no evidence.
         {% "daily", 1, 10 %} -> advice;
         return;
@@ -2997,7 +3177,8 @@ define lp_lower(s) -> t;
 enddefine;
 
 define lp_norm(s) -> t;
-    lp_lower(lp_trim(s)) -> t;
+    ;;; Full-width digits fold to ASCII: １５：３０ is 15:30 (count.p).
+    lp_lower(lp_trim(lp_count_fold(s))) -> t;
 enddefine;
 
 ;;; ------------------------------------------------------------- questions
@@ -3520,7 +3701,7 @@ enddefine;
 ;;; the two agree would be a question with nothing in it.
 ;;;
 ;;; The twelve loanword traps are exactly this set, which is a happy
-;;; accident of what they were curated for rather than a coincidence:
+;;; accident of what they were picked for rather than a coincidence:
 ;;; they were chosen as words a Japanese speaker already half-knows in
 ;;; katakana.
 define lp_syl_material(skill) -> items;
@@ -3601,7 +3782,7 @@ enddefine;
 ;;;
 ;;; A Japanese speaker asked how many syllables `slim` has will answer
 ;;; four, because スマート has four beats -- and that is not a guess, it
-;;; is the katakana box, answered honestly.  So it is recorded as `near`
+;;; is the katakana box, answered correctly.  So it is recorded as `near`
 ;;; rather than `wrong`, and the tutor says which count they gave.  A
 ;;; verdict that only says `no` to this teaches nothing: they already
 ;;; know they got it wrong, and not why.
@@ -3838,6 +4019,48 @@ enddefine;
 ;;;   - at the NORMAL rate.  A slowed voice is an easier exposure, and
 ;;;     for the geminate words it is a rhythm the language does not have
 ;;;     -- so it is a fine way to study and not a way to be measured.
+;;; ------------------------------------------------- a number heard
+;;; The four listening items of graph/ja/counting.pl -- numbers, times,
+;;; dates, lengths -- are heard and never read: a number is played and
+;;; typed.  Which one is the seed's choice from the part's set in count.p,
+;;; taken only if its recording is on disk; the next seeds are tried when
+;;; it is not, so a deploy still recording is a smaller pool and not a
+;;; broken question.
+define lp_count_hear_part(item) -> part;
+    lvars item, c = lp_counts(item), part = false;
+    if     c == "hear_numbers" then "numbers"
+    elseif c == "hear_times"   then "times"
+    elseif c == "hear_dates"   then "dates"
+    elseif c == "hear_lengths" then "lengths"
+    else false endif -> part;
+enddefine;
+
+;;; Recordings of numbers are named `count`, not by item: the text is
+;;; the key, and さんぷん is one file whichever question says it.
+lconstant COUNT_AUDIO = 'count';
+
+define lp_count_hear_at(groups, seed) -> (shape, prompt, answer, options);
+    lvars groups, seed, shape, prompt, answer, options, k, e, path, why;
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnif(groups == []);
+    for k from 0 to 80 do
+        lp_count_hear_from(groups, seed + k * 11) -> e;
+        lp_audio_path_of(COUNT_AUDIO, e(1), "ja", "normal") -> (path, why);
+        unless why then
+            ("listen", path, e(2), []) -> (shape, prompt, answer, options);
+            return;
+        endunless;
+    endfor;
+enddefine;
+
+define lp_count_hear_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, part = lp_count_hear_part(item);
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(part);
+    lp_count_hear_at(lp_count_hear_set(part), lp_asked(item) * 7 + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
+enddefine;
+
 define lp_hear_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, path, why;
     ("none", '', [], []) -> (shape, prompt, answer, options);
@@ -3851,6 +4074,10 @@ define lp_hear_question(item) -> (shape, prompt, answer, options);
     ;;; graph/en/items.pl is for.
     if lp_kind(item) == "sound" or lp_kind(item) == "confusion" then
         lp_pair_question(item) -> (shape, prompt, answer, options);
+        return;
+    endif;
+    if lp_kind(item) == "counter" then
+        lp_count_hear_question(item) -> (shape, prompt, answer, options);
         return;
     endif;
     lp_audio_path(item, "normal") -> (path, why);
@@ -4043,13 +4270,75 @@ define lp_item_salt(item) -> n;
     for i from 1 to length(s) do (n * 31 + s(i)) mod 9973 -> n endfor;
 enddefine;
 
-define lp_phrase_pool(lang, l1) -> pool;
-    lvars lang, l1, pool, i, g,
-          key = consword('phrase/' <> (lang sys_>< '') <> '/' <> (l1 sys_>< ''));
+;;; WHICH WAY A PHRASE IS ASKED.  `understand` (false) shows the sentence
+;;; and asks what it means: the clerk, the sign.  `say` (true) shows the
+;;; meaning and asks for the sentence: what a traveller has to produce,
+;;; and the half that Japanese speakers report freezing on -- they
+;;; understand the sentence once it is in front of them and cannot find
+;;; it when it is needed.  Set by the phrase round, never by the ladder,
+;;; so the ladder's questions are what they always were.
+;;;
+;;; `reply` (the word "reply") is the third, and the nearest to the
+;;; street: what somebody else says is shown, in their language and with
+;;; no translation, and the student picks what to say back.  Nobody is
+;;; handed the meaning of what they want to say before they say it; they
+;;; are handed a clerk who has just asked 'Cash or card?' and is
+;;; waiting.  Only a phrase the graph gives a cue to (reply/2) can be
+;;; asked this way.
+vars lp_phrase_say = false;
+
+;;; What the phrase is asked as an answer TO, this time: its cues taken
+;;; in turn with the ask count.  False if it answers nothing.
+define lp_reply_cue(item) -> cue;
+    lvars item, cue = false, cues = lp_cues(item);
+    unless cues == [] then
+        cues((lp_asked(item) mod length(cues)) + 1) -> cue;
+    endunless;
+enddefine;
+
+;;; The replies that would be WRONG after `cue`: every reply of the
+;;; language but the ones the graph declares for it.  All of the declared
+;;; ones are left out and not only the key, or 'Card, please.' could be
+;;; marked wrong beside 'Cash, please.'.
+define lp_reply_pool(cue, lang) -> pool;
+    lvars cue, lang, pool, i, t, fits = lp_replies(cue);
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == lp_phrase_goals(cue));
+           nextif(lp_cues(i) == [] or member(i, fits));
+           lp_any_form(i) -> t;
+           if t and t /== i then t sys_>< '' endif;
+       endfor %] -> pool;
+enddefine;
+
+;;; The sentences themselves, as the pool a `say` question draws its three
+;;; wrong options from.  Keyed apart from the gloss pools.  One goal's
+;;; phrases only: a trip's ありがとうございます and work's
+;;; まことにありがとうございます are both a thank you, and side by side
+;;; one of two right answers would be marked wrong.
+define lp_phrase_text_pool(lang, goal) -> pool;
+    lvars lang, goal, pool, i, t,
+          key = consword('phrasetext/' <> (lang sys_>< '') <> '/' <> (goal sys_>< ''));
     lp_glosspool(key) -> pool;
     returnif(pool);
     [% for i in lp_items do
-           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang);
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == goal);
+           lp_any_form(i) -> t;
+           if t and t /== i then t sys_>< '' endif;
+       endfor %] -> pool;
+    pool -> lp_glosspool(key);
+enddefine;
+
+define lp_phrase_pool(lang, l1, goal) -> pool;
+    lvars lang, l1, goal, pool, i, g,
+          key = consword('phrase/' <> (lang sys_>< '') <> '/' <> (l1 sys_>< '')
+                         <> '/' <> (goal sys_>< ''));
+    lp_glosspool(key) -> pool;
+    returnif(pool);
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lang
+                      and lp_phrase_goals(i) == goal);
            lp_gloss_of(i, l1) -> g;
            if g then g sys_>< '' endif;
        endfor %] -> pool;
@@ -4058,7 +4347,7 @@ enddefine;
 
 define lp_phrase_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, text, l1, key, g,
-          pool, picks = [], a, at, pos, i, out = [];
+          pool, picks = [], a, at, pos, i, out = [], cue;
     ("none", '', [], []) -> (shape, prompt, answer, options);
     lp_any_form(item) -> text;
     returnunless(text and text /== item);
@@ -4072,9 +4361,30 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
     lp_gloss_of(item, l1) -> key;
     returnunless(key);
     key sys_>< '' -> key;
-    [% for g in lp_phrase_pool(lp_ilang(item), l1) do
-           unless g = key then g endunless
-       endfor %] -> pool;
+    ;;; Saying it: the meaning is what is shown, the sentence is the key,
+    ;;; and the other sentences are the other options.
+    if lp_phrase_say == "reply" then
+        ;;; Answering: what was said is shown, the sentence is the key,
+        ;;; and the other options are replies to something else.
+        lp_reply_cue(item) -> cue;
+        returnunless(cue and lp_any_form(cue) and lp_any_form(cue) /== cue);
+        text sys_>< '' -> key;
+        lp_any_form(cue) sys_>< '' -> text;
+        lp_reply_pool(cue, lp_ilang(item)) -> pool;
+    elseif lp_phrase_say then
+        text sys_>< '' -> a;
+        key -> text;
+        a -> key;
+        lp_phrase_text_pool(lp_ilang(item), lp_phrase_goals(item)) -> pool;
+    else
+        lp_phrase_pool(lp_ilang(item), l1, lp_phrase_goals(item)) -> pool;
+    endif;
+    ;;; nor one that would do as well: see near_phrase/2
+    [% key, for i in lp_nears(item) do
+           if lp_phrase_say then lp_any_form(i) else lp_gloss_of(i, l1) endif
+               sys_>< ''
+       endfor %] -> a;
+    [% for g in pool do unless member(g, a) then g endunless endfor %] -> pool;
     returnif(length(pool) < 3);
     lp_asked(item) -> a;
     ;;; Salted by the item as well as the count, or every phrase asked
@@ -4099,6 +4409,25 @@ define lp_phrase_question(item) -> (shape, prompt, answer, options);
         -> (shape, prompt, answer, options);
 enddefine;
 
+;;; The right and wrong meaning of a trap for a reader of `lang`, or
+;;; false and false if the graph has none in that language.
+define lp_trap_pick(item, lang) -> (right, wrong);
+    lvars item, lang, right = false, wrong = false, t, p;
+    unless lp_trap_picks then
+        newproperty([], 32, [], "perm") -> lp_trap_picks;
+        for t in lp_ask("trap_picks", 0) do
+            prolog_deref(prolog_arg(1, t)) -> p;
+            [% prolog_deref(prolog_arg(2, t)),
+               prolog_full_deref(prolog_arg(3, t)) sys_>< '',
+               prolog_full_deref(prolog_arg(4, t)) sys_>< '' %]
+                :: lp_trap_picks(p) -> lp_trap_picks(p);
+        endfor;
+    endunless;
+    for t in lp_trap_picks(item) do
+        if hd(t) == lang then t(2) -> right; t(3) -> wrong; return endif;
+    endfor;
+enddefine;
+
 define lp_word_question(item) -> (shape, prompt, answer, options);
     lvars item, shape, prompt, answer, options, word, l1, key, en, ja,
           i, g, pool = [], picks = [], a, pos, out = [], want, at;
@@ -4107,13 +4436,13 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     returnunless(word);
     word sys_>< '' -> word;
 
-    ;;; The trap keeps its two glosses, and keeps lp_flip with them: the
-    ;;; question is which of the two readings is the English one.
+    ;;; A TRAP IS ITS RIGHT MEANING AGAINST THE FALSE FRIEND'S, both in
+    ;;; the language the student reads (trap_pick/4 in graph/en/items.pl
+    ;;; says why it is not its two glosses any more).  It keeps lp_flip,
+    ;;; so the key is not always in the same place.
     if lp_term_str(lp_isrc(item)) = 'own(loanword_trap)' then
-        lp_gloss_of(item, "en") -> en;
-        lp_gloss_of(item, "ja") -> ja;
+        lp_trap_pick(item, lp_learner_lang()) -> (en, ja);
         returnunless(en and ja);
-        en sys_>< '' -> en; ja sys_>< '' -> ja;
         lp_flip + 1 -> lp_flip;
         if lp_flip mod 2 == 1 then
             ("pick", word, ['1'], [^en ^ja])
@@ -4127,7 +4456,7 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     lp_gloss_of(item, l1) -> key;
     ;;; No gloss in the student's language is not a reason to ask a
     ;;; broken question: fall back to the item's own language, which is
-    ;;; a harder question and an honest one.
+    ;;; a harder question but not a broken one.
     unless key then lp_gloss_of(item, lp_ilang(item)) -> key endunless;
     returnunless(key);
     key sys_>< '' -> key;
@@ -4144,7 +4473,7 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     ;;; four-option one, and both are better than none.  Walking forward
     ;;; from the ask count rather than striding by a constant is what
     ;;; keeps the three DISTINCT: a stride can land twice on the same
-    ;;; gloss and quietly make a four-option question a three.
+    ;;; gloss and make a four-option question a three.
     min(3, length(pool)) -> want;
     lp_asked(item) -> a;
     (a mod length(pool)) -> at;
@@ -4162,6 +4491,209 @@ define lp_word_question(item) -> (shape, prompt, answer, options);
     endfor;
     ("pick", word, [% pos sys_>< '' %], out)
         -> (shape, prompt, answer, options);
+enddefine;
+
+;;; ------------------------------------------------------ a counter asked
+;;; 3分 is shown and its reading is one of four; the other three are the
+;;; mistakes count.p expects (さんふん, the plain number plus the
+;;; counter, the date for the length).  Which number is the seed's
+;;; choice: the ask count and the item's salt, like a phrase, so the
+;;; question is the same each time it is worked out until it is asked.
+;;;
+;;; THE DATE AND THE LENGTH ARE BOTH WRITTEN 日, and 1日 is ついたち as
+;;; one and いちにち as the other.  So the prompt says which: 📅 for a
+;;; date, ⏳ for a length.  A symbol, because the student reads it
+;;; before any Japanese and in any language.
+;;;
+;;; The calendar item asks a date sum instead: today in numbers, a day
+;;; in words (さらいしゅうの きんようび), the day of the month typed.
+;;; THE RIGHT POLITENESS (graph/ja/business.pl).  Who is spoken to is
+;;; said and the wording is chosen.  The n-th question of the item, with
+;;; its key at a place the seed decides.
+define lp_manner_question_at(item, n, seed) -> (shape, prompt, answer, options);
+    lvars item, n, seed, shape, prompt, answer, options,
+          asks = lp_manner_asks(item), q, wrong, pos, i, out = [];
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnif(asks == []);
+    asks((n mod length(asks)) + 1) -> q;
+    q(3) -> wrong;
+    (seed mod (length(wrong) + 1)) + 1 -> pos;
+    for i from 1 to length(wrong) + 1 do
+        if i == pos then out <> [% q(2) %] -> out
+        else out <> [% hd(wrong) %] -> out; tl(wrong) -> wrong
+        endif;
+    endfor;
+    ("pick", q(1), [% pos sys_>< '' %], out)
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; Each of its questions in turn, and the key moved on by one more each
+;;; time they have all been asked.
+define lp_manner_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, a = lp_asked(item),
+          n = max(1, length(lp_manner_asks(item)));
+    lp_manner_question_at(item, a, a + a div n + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; The sets there are, in file order, and how many questions each has.
+define lp_manner_sets() -> sets;
+    lvars sets = [], i;
+    for i in lp_items do
+        nextunless(lp_kind(i) == "manner" and lp_ilang(i) == lp_lang);
+        unless member(lp_situs(i), sets) then
+            sets <> [% lp_situs(i) %] -> sets
+        endunless;
+    endfor;
+enddefine;
+
+define lp_manner_size(set) -> n;
+    lvars set, n = 0, i;
+    for i in lp_items do
+        if lp_kind(i) == "manner" and lp_situs(i) == set then
+            n + length(lp_manner_asks(i)) -> n
+        endif
+    endfor;
+enddefine;
+
+;;; A round of one set, drawn without repeats: the questions of
+;;; numbers by topic (lp_count_round), in the same shape.
+define lp_manner_round(set, size, seed) -> out;
+    lvars set, size, seed, out = [], all, i, n, q, shape, prompt, answer, options;
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "manner" and lp_situs(i) == set);
+           for n from 0 to length(lp_manner_asks(i)) - 1 do {% i, n %} endfor;
+       endfor %] -> all;
+    until all == [] or length(out) >= size do
+        (seed * 7919 + 104729) mod 1000003 -> seed;
+        all((seed mod length(all)) + 1) -> q;
+        delete(q, all, nonop ==) -> all;
+        lp_manner_question_at(q(1), q(2), seed div 64)
+            -> (shape, prompt, answer, options);
+        out <> [% {% q(1), "read", shape, prompt, answer, options %} %] -> out;
+    enduntil;
+enddefine;
+
+define lp_count_question_at(c, seed) -> (shape, prompt, answer, options);
+    lvars c, seed, shape, prompt, answer, options,
+          n, key, wrong, pos, i, out = [], want;
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    if c == "calendar" then
+        lvars ans;
+        lp_count_calendar(seed) -> (prompt, ans, );
+        ("type", prompt, ans, []) -> (shape, prompt, answer, options);
+        return;
+    endif;
+    returnunless(lp_count_known(c));
+    lp_count_pick_seed(c, seed) -> n;
+    lp_count_read(n, c) -> key;
+    lp_count_wrong(n, c) -> wrong;
+    returnif(wrong == []);
+    min(3, length(wrong)) -> want;
+    ((seed div 2) mod (want + 1)) + 1 -> pos;
+    for i from 1 to want + 1 do
+        if i == pos then out <> [^key] -> out
+        else out <> [% hd(wrong) %] -> out; tl(wrong) -> wrong
+        endif;
+    endfor;
+    lp_count_show(n, c) -> prompt;
+    if c == "nichi" then '📅 ' <> prompt -> prompt
+    elseif c == "nichi_days" then '⏳ ' <> prompt -> prompt
+    endif;
+    ("pick", prompt, [% pos sys_>< '' %], out)
+        -> (shape, prompt, answer, options);
+enddefine;
+
+define lp_count_question(item) -> (shape, prompt, answer, options);
+    lvars item, shape, prompt, answer, options, c = lp_counts(item);
+    ("none", '', [], []) -> (shape, prompt, answer, options);
+    returnunless(c);
+    lp_count_question_at(c, lp_asked(item) * 7 + lp_item_salt(item))
+        -> (shape, prompt, answer, options);
+enddefine;
+
+;;; A number's reading in romaji, for somebody who cannot read kana yet.
+;;; An apostrophe where ん meets a vowel: さんえん is san'en, not sa-nen.
+define lp_count_romaji(kana) -> out;
+    lvars kana, out = '', v, i, piece;
+    returnunless(isstring(kana))(false -> out);
+    for v in ['あ' 'い' 'う' 'え' 'お' 'や' 'ゆ' 'よ'] do
+        lp_subst(kana, 'ん' <> v, 'ん|' <> v) -> kana
+    endfor;
+    until kana = '' do
+        if locchar(`|`, 1, kana) ->> i then
+            (substring(1, i - 1, kana), allbutfirst(i, kana)) -> (piece, kana)
+        else (kana, '') -> (piece, kana) endif;
+        lp_romaji(piece) -> piece;
+        returnunless(piece)(false -> out);
+        if out = '' then piece else out <> '\'' <> piece endif -> out;
+    enduntil;
+enddefine;
+
+;;; A NUMBERS ROUND: up to n different questions on a topic, read or
+;;; heard, as {item channel shape prompt answer options}.  Made all at
+;;; once, so that no two are the same and asking again is the same
+;;; question.  Fewer than n where fewer are recorded, [] where none is.
+define lp_count_round(topic, hear, n, seed) -> out;
+    lvars topic, hear, n, seed, out = [], seen = [], k, c, i, cs, item,
+          part, groups, shape, prompt, answer, options;
+    lp_count_topic_reads(topic) -> cs;
+    lp_count_topic_hears(topic) -> (part, groups);
+    returnif(cs == [] or (hear and not(part)));
+    for k from 0 to n * 12 do
+        quitif(length(out) >= n);
+        if hear then
+            lp_count_hear_at(groups, seed + k) -> (shape, prompt, answer, options);
+            "hear_" <> part -> c;
+        else
+            cs((k mod length(cs)) + 1) -> c;
+            lp_count_question_at(c, seed + k * 7 + k div length(cs))
+                -> (shape, prompt, answer, options);
+        endif;
+        nextif(shape == "none" or member(prompt, seen));
+        false -> item;
+        for i in lp_items do
+            if lp_counts(i) == c then i -> item; quitloop endif
+        endfor;
+        nextunless(item);
+        prompt :: seen -> seen;
+        out <> [% {% item, if hear then "hear" else "read" endif,
+                     shape, prompt, answer, options %} %] -> out;
+    endfor;
+enddefine;
+
+;;; The reading to say once a counter question is answered: the right
+;;; choice, or for a date sum the day in kana (the first answer that is
+;;; not digits).  false for anything that is not a counter.
+;;; For a number HEARD the prompt is the recording, and what it said is
+;;; in the sidecar written beside it (audio.p): shown after the answer,
+;;; never sent with the question, where it would be the answer in kana.
+define lp_count_said(item, shape, answer, options, prompt) -> s;
+    lvars item, shape, answer, options, prompt, s = false, a, n, side;
+    ;;; the wording that fitted: a manner item has several
+    if lp_kind(item) == "manner" and shape == "pick" and answer /== [] then
+        options(strnumber(hd(answer))) -> s; return
+    endif;
+    returnunless(lp_kind(item) == "counter" and answer /== []);
+    if shape == "listen" then
+        returnunless(isstring(prompt) and datalength(prompt) > 4);
+        lp_read_file(substring(1, datalength(prompt) - 4, prompt) <> '.json')
+            -> side;
+        returnunless(side);
+        json_parse(side) -> side;
+        side('text') -> s;
+        unless isstring(s) then false -> s endunless;
+    elseif shape == "pick" then
+        strnumber(hd(answer)) -> n;
+        if n and n >= 1 and n <= length(options) then options(n) -> s endif;
+    else
+        for a in answer do
+            if isstring(a) and not(strnumber(a)) and datalength(a) > 0
+            and a(1) == 16:E3 and a(2) /== 16:80 and a(2) /== 16:BC then
+                a -> s; return
+            endif;
+        endfor;
+    endif;
 enddefine;
 
 define lp_question(item, ch) -> (shape, prompt, answer, options);
@@ -4276,6 +4808,10 @@ define lp_question(item, ch) -> (shape, prompt, answer, options);
         lp_word_question(item) -> (shape, prompt, answer, options);
     elseif k == "phrase" then
         lp_phrase_question(item) -> (shape, prompt, answer, options);
+    elseif k == "manner" then
+        lp_manner_question(item) -> (shape, prompt, answer, options);
+    elseif k == "counter" then
+        lp_count_question(item) -> (shape, prompt, answer, options);
     endif;
 enddefine;
 
@@ -4324,7 +4860,7 @@ enddefine;
 ;;; and both end in the same place: the item goes back in the queue and
 ;;; is asked again THIS session, after other questions have intervened.
 ;;;
-;;; The gap is the point, and it is what makes :oops honest.  :oops is
+;;; The gap is the point, and it is what makes :oops count.  :oops is
 ;;; used after the tutor has already said what the answer was, so asking
 ;;; again immediately would measure the echo rather than the memory --
 ;;; it would hand a free correct answer to anything got wrong.  Three
@@ -4627,7 +5163,19 @@ enddefine;
 define lp_task_line(item, ch, shape, prompt) -> s;
     lvars item, ch, shape, prompt, s = false, k = lp_kind(item),
           ja = lp_ilang(item) == "ja";
-    if shape == "listen" then
+    if shape == "listen" and k == "counter" then
+        lvars part = lp_count_hear_part(item);
+        if part == "times" then
+            lp_task_pair('LISTENING.  You will hear a time.  Type it, like 9:30.',
+                         '聞き取り：時刻を言います。9:30 のように書いてください。')
+        elseif part == "dates" then
+            lp_task_pair('LISTENING.  You will hear a date.  Type it as month/day, like 4/20.',
+                         '聞き取り：日付を言います。4/20 のように「月/日」で書いてください。')
+        else
+            lp_task_pair('LISTENING.  You will hear a number.  Type it in digits.',
+                         '聞き取り：数を言います。数字で書いてください。')
+        endif -> s;
+    elseif shape == "listen" then
         if k == "grapheme" then
             lp_task_pair('LISTENING.  You will hear one kana.  Type it in romaji (a, ka, shi ...).',
                          '聞き取り：かなを一つ言います。ローマ字で書いてください。')
@@ -4657,10 +5205,25 @@ define lp_task_line(item, ch, shape, prompt) -> s;
             lp_task_pair('COUNTING.  Count the beats in this word, and type the number.',
                          '拍：この単語の拍を数えて、数字を書いてください。')
         endif -> s;
+    elseif shape == "pick" and k == "manner" then
+        lp_task_pair('POLITENESS.  Which wording fits?  Type its number.',
+                     '敬語：どの言い方が合いますか。番号を書いてください。') -> s;
+    elseif shape == "pick" and k == "counter" then
+        lp_task_pair('READING.  How is this said?  Type its number.',
+                     '読み：読み方はどれですか。番号を書いてください。') -> s;
+    elseif shape == "type" and k == "counter" then
+        lp_task_pair('DATES.  Work out the date.  Type the day of the month as a number.',
+                     '日付：何日ですか。数字で書いてください。') -> s;
     elseif shape == "pick" then
         if lp_mix_of(item) then
             lp_task_pair('MEANING.  Which word means this?  Type its number.',
                          '意味：この意味の単語はどれですか。番号を書いてください。')
+        elseif k == "phrase" and lp_phrase_say == "reply" then
+            lp_task_pair('REPLY.  Someone says this to you.  What do you say back?  Type the number.',
+                         '返事：こう言われました。なんと答えますか。番号を書いてください。')
+        elseif k == "phrase" and lp_phrase_say then
+            lp_task_pair('SAY IT.  What would you say?  Type the number.',
+                         '話す：なんと言いますか。番号を書いてください。')
         elseif k == "phrase" then
             lp_task_pair('MEANING.  What does this say?  Type the number.',
                          '意味：この文の意味はどれですか。番号を書いてください。')
@@ -4713,10 +5276,86 @@ define lp_say_after(item, heard);
     lp_audio_play_bg(path).erase;
 enddefine;
 
+;;; ------------------------------------------------------- the clock
+;;; TIME ATTACK: A QUESTION WITH A DEADLINE.  The other half of freezing
+;;; is not being wrong but being slow -- the words are known and are not
+;;; ready when somebody is waiting for them.  Everything else in the
+;;; tutor lets a student think for as long as they like (up to a minute,
+;;; and the minute is excused as an interruption), which is the right
+;;; thing to measure for fluency and the wrong thing to practise against.
+;;;
+;;; lp_limit_ms is false in ordinary use.  When it is a number, lp_drill
+;;; gives that many milliseconds from the moment the question is on the
+;;; screen; an answer that has not arrived is WRONG, and recorded as
+;;; wrong with the limit as its latency, so a timeout cannot make an item
+;;; look fast.  Late is late whether the answer was right or not.
+;;;
+;;; THE DEADLINE IS ENFORCED TWICE, because the two ways of enforcing it
+;;; fail in opposite directions.  On a terminal Poplog can wake a blocked
+;;; read once a second (pop_timeout_secs), which is what lets the clock
+;;; run down on screen and end the question without waiting for Enter.
+;;; Off a terminal -- a pipe, a test, a recording -- nothing wakes the
+;;; read, so the answer's own latency is checked when it arrives.  Either
+;;; alone would be a clock with a hole in it.
+vars lp_limit_ms = false,
+     lp_rd_t0 = 0,          ;;; when the question went up
+     lp_rd_line = false,    ;;; what lp_read_by read; false = time ran out
+     lp_last_outcome = false,   ;;; of the question just asked: right, wrong,
+     lp_last_ms = 0;            ;;; skip, near, or late -- and how long it took
+
+;;; One line, redrawn in place, directly above the prompt.  Cursor saved,
+;;; moved up one line, line cleared, cursor restored -- so what the
+;;; student has typed so far is never touched.  Only ever called from a
+;;; terminal read, so it is only ever written to a terminal.
+define lp_clock_text(left_ms) -> t;
+    lvars left_ms, t, n = max(0, (left_ms + 999) div 1000), bar = '', i,
+          total = max(1, (lp_limit_ms + 999) div 1000);
+    for i from 1 to total do
+        bar <> (if i <= n then '#' else '.' endif) -> bar;
+    endfor;
+    '  ' <> (n sys_>< '') <> ' s  ' <> bar -> t;
+enddefine;
+
+define lp_clock_draw(left_ms);
+    lvars left_ms;
+    ;;; ESC 7 saves the cursor and ESC 8 puts it back; ESC [1A goes up one
+    ;;; line and ESC [2K clears it.  Pop-11 strings have no ESC escape.
+    lvars e = consstring(27, 1);
+    printf('%p7%p[1A\r%p[2K%p%p8',
+           [% e, e, e, lp_clock_text(left_ms), e %]);
+    sysflush(popdevout);
+enddefine;
+
+vars procedure lp_read_by;
+
+define lp_clock_tick();
+    lvars left = lp_limit_ms - (lp_now_ms() - lp_rd_t0);
+    if left <= 0 then exitfrom(lp_read_by) endif;
+    lp_clock_draw(left);
+enddefine;
+
+;;; Read one line against the clock.  The result is in lp_rd_line, and not
+;;; returned: a procedure left by exitfrom does not run its exit sequence,
+;;; so an output local is simply not there -- found with a five-line
+;;; scratch program before it was found in the tutor.
+define lp_read_by(limit_ms, t0);
+    lvars limit_ms, t0;
+    ;;; popprompt: Poplog prints its own ': ' every time a timed-out read
+    ;;; is restarted, which here is once a second, into the middle of the line.
+    dlocal pop_timeout_secs, pop_timeout, popprompt = '';
+    false -> lp_rd_line;
+    t0 -> lp_rd_t0;
+    1 -> pop_timeout_secs;
+    lp_clock_tick -> pop_timeout;
+    lp_readline() -> lp_rd_line;
+enddefine;
+
 define lp_drill(item, ch) -> done;
     lvars item, ch, shape, prompt, answer, options, o, i = 0, t0, i0, line, typed,
-          other, kslip = false, retried = false, heard = false, shown;
+          other, kslip = false, retried = false, heard = false, shown,
+          late = false, cut = false;
     true -> done;
+    false -> lp_last_outcome; 0 -> lp_last_ms;
     ;;; MUTED SINCE THIS QUESTION WAS CHOSEN.  Asked fresh, before the
     ;;; question is built and long before its clock starts: the choice
     ;;; was made on an answer up to MUTE_TTL old, and this is the last
@@ -4746,6 +5385,16 @@ define lp_drill(item, ch) -> done;
     ;;; A sentence is quoted: "It is Do you speak English?." reads as
     ;;; the tutor losing its place.
     if lp_kind(item) == "phrase" then '"' <> (shown sys_>< '') <> '"' -> shown endif;
+    ;;; A KANJI HAS TWO READINGS AND EITHER IS RIGHT.  Saying only the
+    ;;; first said "権 ... It is おもり": the importer's kun reading,
+    ;;; taken in kanjidic's order, is often the rare one, and the reading
+    ;;; a student meets in every compound (ケン) went unsaid.
+    if lp_kind(item) == "grapheme" and lp_form_of(item, "kanji")
+    and shape == "type" and lp_form_of(item, "hiragana")
+    and lp_form_of(item, "katakana") then
+        (lp_form_of(item, "hiragana") sys_>< '') <> ' or '
+            <> (lp_form_of(item, "katakana") sys_>< '') -> shown;
+    endif;
 
     ;;; THE PICTURE GOES UP BEFORE THE CLOCK STARTS.  Rasterising an SVG
     ;;; and pushing 20KB of base64 at a terminal takes a fifth of a
@@ -4818,12 +5467,29 @@ define lp_drill(item, ch) -> done;
         else
             printf(lead <> '  %p\n', [^prompt]);
             for o in options do i + 1 -> i; printf('    %p) %p\n', [% i, o %]) endfor;
+            ;;; The line the clock is drawn on.  Printed whether or not
+            ;;; this is a terminal, so that the screen has the same shape
+            ;;; either way and the redraw has somewhere to land.
+            if lp_limit_ms then printf('%p\n', [% lp_clock_text(lp_limit_ms) %]) endif;
             printf('  -> ');
         endif;
         sysflush(popdevout);
-        lp_readline() -> line;
+        if lp_limit_ms then
+            lp_read_by(lp_limit_ms, t0);
+            lp_rd_line -> line;
+            ;;; false: the clock ran out with the read still waiting.
+            if line == false then true -> late; true -> cut; '' -> typed; quitloop endif;
+        else
+            lp_readline() -> line;
+        endif;
         if line == termin then false -> done; lp_undo_stop(); return endif;
         lp_norm(line) -> typed;
+        ;;; An answer that arrived, but after the deadline.  Wall clock, as the
+        ;;; terminal's clock is: lp_answer_ms excuses a minute's pause as an
+        ;;; interruption, which would excuse a 60-second limit entirely.
+        if lp_limit_ms and lp_now_ms() - t0 > lp_limit_ms then
+            true -> late; quitloop
+        endif;
 
         ;;; A replay is free and unlimited.  A listening question the
         ;;; student may only hear once is a memory test with a hearing
@@ -4872,7 +5538,8 @@ define lp_drill(item, ch) -> done;
         ;;; typing the other half of a pair the graph records is a
         ;;; knowledge error, not a slip, however few letters apart they
         ;;; are.
-        if lp_aid("slip") and not(retried) and not(member(typed, answer))
+        if lp_aid("slip") and not(retried) and not(lp_limit_ms)
+        and not(member(typed, answer))
         and not(other)
         and typed /= '' and typed /= '?' and lp_slip(typed, answer) then
             true -> retried;
@@ -4888,8 +5555,27 @@ define lp_drill(item, ch) -> done;
     ;;; would make a deliberate slip a way to buy time, and the speed
     ;;; half of every pre-school criterion is what tells reading from
     ;;; working it out.
-    if member(typed, answer) then
+    if late then
+        ;;; Wrong, and recorded as wrong at the limit -- see lp_limit_ms.
+        ;;; Not "skip": a skip says "I do not know", and the student may
+        ;;; well have known.  What they did not have was time.
+        lp_record(item, ch, 1, "wrong", lp_limit_ms);
+        "late" -> lp_last_outcome; lp_limit_ms -> lp_last_ms;
+        lvars tu = lp_line('timeup');
+        if tu = '' then 'Time.' -> tu endif;
+        printf('\n  %p  It is %p.\n', [% tu, shown %]);
+        ;;; The read was abandoned with the student possibly part-way
+        ;;; through typing, and what they typed is still waiting in the
+        ;;; terminal.  Left alone it would become the answer to the NEXT
+        ;;; question -- so take it, and make the next one start on enter.
+        if cut then
+            printf('  (enter for the next one)  ');
+            sysflush(popdevout);
+            lp_readline().erase;
+        endif;
+    elseif member(typed, answer) then
         lp_record(item, ch, 1, "right", lp_answer_ms(t0, i0));
+        "right" -> lp_last_outcome; lp_answer_ms(t0, i0) -> lp_last_ms;
         printf('  %p%p\n',
                [% lp_line('praise'),
                   ;;; After a listening question, SHOW it: the student
@@ -4903,6 +5589,7 @@ define lp_drill(item, ch) -> done;
         ;;; to the belief.  A tutor that forced a guess would be throwing
         ;;; the most informative answer away.
         lp_record(item, ch, 1, "skip", lp_answer_ms(t0, i0));
+        "skip" -> lp_last_outcome; lp_answer_ms(t0, i0) -> lp_last_ms;
         printf('  %p  It is %p%p.\n',
                [% lp_line('skip'), shown,
                   if heard then ' -- ' <> (lp_any_form(item) sys_>< '')
@@ -4916,6 +5603,8 @@ define lp_drill(item, ch) -> done;
         lp_record(item, ch, 1,
                   if other or kslip then "near" else "wrong" endif,
                   lp_answer_ms(t0, i0));
+        (if other or kslip then "near" else "wrong" endif) -> lp_last_outcome;
+        lp_answer_ms(t0, i0) -> lp_last_ms;
         if other then
             printf('  %p  That is %p -- the two are confused constantly.\n',
                    [% lp_line('almost'), lp_any_form(other) %]);
@@ -4929,13 +5618,19 @@ define lp_drill(item, ch) -> done;
                       else '' endif %]);
         endif;
     endif;
+    ;;; A trap's lesson is why the katakana misleads, which neither
+    ;;; option says: said after every answer, right ones included.
+    if not(late) and lp_term_str(lp_isrc(item)) = 'own(loanword_trap)'
+    and lp_gloss_of(item, "en") then
+        printf('  (%p: %p)\n', [% lp_any_form(item), lp_gloss_of(item, "en") %]);
+    endif;
     lp_undo_stop();
     lp_say_after(item, heard);
 enddefine;
 
 ;;; ----------------------------------------------------------- assignments
 ;;; What cannot be verified in the session is assigned and self-reported.
-;;; A report carries a tier, and the tier is what keeps an honest student
+;;; A report carries a tier, and the tier is what keeps an accurate student
 ;;; and an optimistic one apart without calling either a liar.
 
 define lp_resource_for(item) -> r;
@@ -4973,7 +5668,7 @@ enddefine;
 ;;;
 ;;; When everything assignable has been assigned, the oldest one still
 ;;; OPEN comes back, with its own id and without appending anything:
-;;; outstanding work is the honest answer to "what should I do away from
+;;; outstanding work is the answer to "what should I do away from
 ;;; the keyboard". Only when nothing is open is the answer nothing.
 define lp_assign_pick() -> (item, r, again);
     lvars item = false, r = false, again = false, i, rr, e, oldest = false;
@@ -5519,6 +6214,79 @@ define lp_level_means(l) -> s;
     lp_level_words(l) and (lp_level_words(l)(2) sys_>< '') -> s;
 enddefine;
 
+;;; A CRITERION BY NAME, FOR THE STUDENT.  :status printed the graph's
+;;; own terms -- recognise(hiragana), skill(mora_sokuon), vocabulary(50,
+;;; read) -- and a student cannot be expected to read Prolog to find out
+;;; what is holding them.  The term stays the key everywhere (the lists
+;;; lp_level_state returns, the protocol, the booklet); this is only what
+;;; gets printed.  Named criteria come from criterion_means/3 in each
+;;; ladder; counts are worded here from their own numbers, so a ladder
+;;; that adds vocabulary(2500, read) is named without a new line.
+define lp_crit_generic(c) -> s;
+    lvars c, s = false, f, n, ch;
+    returnunless(prolog_complexterm(c));
+    prolog_functor(c) -> f;
+    prolog_full_deref(prolog_arg(1, c)) -> n;
+    if prolog_arity(c) > 1 then prolog_full_deref(prolog_arg(2, c)) else false endif -> ch;
+    if f == "vocabulary" then
+        (n sys_>< '') <> ' words ' <> (if ch == "hear" then '(listening)' else '(reading)' endif) -> s;
+    elseif f == "kanji" then
+        (n sys_>< '') <> ' kanji (reading)' -> s;
+    elseif f == "coverage" then
+        if n == "listening" then 'following real speech' else 'reading real text' endif
+            <> ' (' <> (round(ch * 100) sys_>< '') <> '% of the words known)' -> s;
+    endif;
+enddefine;
+
+define lp_crit_load();
+    lvars t, e, c, s, named = [];
+    returnif(lp_crit_words and lp_crit_words_for == lp_lang);
+    for t in lp_ask("criterion_says", 0) do
+        nextunless(prolog_deref(prolog_arg(1, t)) == lp_lang);
+        named <> [[% lp_term_str(prolog_full_deref(prolog_arg(2, t))),
+                     prolog_full_deref(prolog_arg(3, t)) sys_>< '' %]] -> named;
+    endfor;
+    [% for e in lp_exits do
+           nextunless(hd(e) == lp_lang);
+           hd(tl(tl(e))) -> c;
+           lp_crit_generic(c) -> s;
+           if s then [% lp_term_str(c), s %] endif;
+       endfor %] <> named -> lp_crit_words;
+    lp_lang -> lp_crit_words_for;
+enddefine;
+
+;;; By the term's printed form, which is what a status row carries.
+;;; Anything unnamed is printed as it is rather than hidden.
+define lp_crit_plain(k) -> s;
+    lvars k, s = k, p;
+    lp_crit_load();
+    unless isstring(k) then lp_term_str(k) -> k; k -> s endunless;
+    for p in lp_crit_words do
+        if hd(p) = k then hd(tl(p)) -> s endif;   ;;; last wins: named over generic
+    endfor;
+enddefine;
+
+;;; A list of them, as a sentence: "a, b and c".
+define lp_crit_list(l) -> s;
+    lvars l, s = '', i, n = length(l);
+    for i from 1 to n do
+        s <> lp_crit_plain(l(i)) -> s;
+        if i == n - 1 then s <> ' and ' -> s
+        elseif i < n then s <> ', ' -> s endif;
+    endfor;
+enddefine;
+
+;;; A placement axis is named 'recognise katakana' or 'skill dakuten';
+;;; the criterion it stands for has the plain name.
+define lp_axis_plain(name) -> s;
+    lvars name, s = name, i;
+    if isstartstring('recognise ', s) or isstartstring('skill ', s) then
+        locchar(`\s`, 1, s) -> i;
+        lp_crit_plain(substring(1, i - 1, s) <> '('
+                      <> allbutfirst(i, s) <> ')') -> s;
+    endif;
+enddefine;
+
 define lp_place_says(r) -> s;
     lvars r, s;
     if     r(2)             then 'known up to ' <> lp_level_title(r(2))
@@ -5532,7 +6300,7 @@ define lp_place_show();
     lvars r, rows = lp_place_report(), lv;
     printf('\n  Here is what I found.\n');
     for r in rows do
-        printf('    %p: %p\n', [% r(1), lp_place_says(r) %]);
+        printf('    %p: %p\n', [% lp_axis_plain(r(1)), lp_place_says(r) %]);
     endfor;
     lp_place_level() -> lv;
     if lv then
@@ -5575,7 +6343,7 @@ define lp_place_run();
         ;;; printed only when it changes, so the conversation still reads
         ;;; as sections rather than as forty separate questions.
         unless last = (ax(1) sys_>< '') <> '/' <> (lv sys_>< '') then
-            printf('\n  -- %p, %p level\n', [% ax(1), lp_level_title(lv) %]);
+            printf('\n  -- %p, %p level\n', [% lp_axis_plain(ax(1)), lp_level_title(lv) %]);
             (ax(1) sys_>< '') <> '/' <> (lv sys_>< '') -> last;
         endunless;
         quitunless(lp_drill(hd(its), lp_primary(hd(its))));
@@ -5699,14 +6467,15 @@ define lp_count_mastered(kind, ch) -> n;
     endfor;
 enddefine;
 
-;;; The phrases of a trip: how many are known by eye, how many by ear,
+;;; The phrases of the student's goal, a trip's or work's: how many are known by eye, how many by ear,
 ;;; and how many there are.  Over the whole language and not up to the
 ;;; student's rung, because this is not a criterion -- no rung is held
 ;;; by it -- it is how far along the trip's own list they are.
 define lp_phrase_counts() -> (nread, nheard, total);
     lvars i, nread = 0, nheard = 0, total = 0;
     for i in lp_items do
-        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang
+                   and lp_phrase_wanted(i));
         total + 1 -> total;
         if lp_mastered_on(i, "read") then nread + 1 -> nread endif;
         if lp_mastered_on(i, "hear") then nheard + 1 -> nheard endif;
@@ -5721,7 +6490,8 @@ define lp_phrase_unsaid() -> (n, level);
     lvars i, n = 0, level = false, path, why;
     returnunless(lp_audio_loaded and lp_audio_ready(lp_lang));
     for i in lp_items do
-        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang
+                   and lp_phrase_wanted(i));
         lp_audio_path(i, "normal") -> (path, why);
         if why then
             n + 1 -> n;
@@ -5797,6 +6567,10 @@ enddefine;
 define lp_goal_outside(c) -> yes;
     lvars c, chs = lp_goal_channels(lp_goal()), yes = false;
     returnunless(chs);
+    ;;; HEARING NUMBERS IS FOR EVERY GOAL.  A reader still has to catch a
+    ;;; price, a platform and a time said aloud; the owner decided it
+    ;;; must be mastered (docs/langpop-business-and-counting.md).
+    returnif(prolog_complexterm(c) and prolog_functor(c) == "counting");
     not(member(lp_crit_channel(c), chs)) -> yes;
 enddefine;
 
@@ -5804,7 +6578,7 @@ enddefine;
 ;;;
 ;;; Pulled out of lp_status because the zine prints the same thing on
 ;;; paper, and two renderings of a number is one too many: the sheet
-;;; would quietly drift from the screen and nobody would notice which
+;;; would drift from the screen and nobody would notice which
 ;;; was right.  lp_status prints these; so does the booklet.
 ;;; One criterion, measured, as NUMBERS and not as a sentence:
 ;;;
@@ -5896,7 +6670,7 @@ define lp_status_rows() -> rows;
                     ;;; student who reviewed four kana out of sixty-nine
                     ;;; and got them all right reads as 100%, which is
                     ;;; the gaming the lifetime denominator was guarding
-                    ;;; against.  The window is only honest with a floor.
+                    ;;; against.  The window only works with a floor.
                     if length(row) > 6 then row(7) else false endif,
                     ;;; and how many are settled for good, which counts
                     ;;; towards the floor -- see lp_settled_count
@@ -5909,29 +6683,34 @@ enddefine;
 
 ;;; The English wording, which is what the TUI prints.  The booklet has
 ;;; its own, in the language its reader can read.
+define lp_secs(ms) -> s;
+    lvars ms, s;
+    if ms rem 1000 == 0 then ms div 1000 else ms / 1000.0 endif sys_>< '' -> s;
+enddefine;
+
 define lp_status_text(r) -> txt;
     lvars r, txt;
     if     r(2) == "counted" then
-        sprintf('%p of %p %ps mastered (%p in the graph)',
+        sprintf('%p of %p %ps learned (%p available)',
                 [% r(3), r(4), r(6), r(5) %])
     elseif r(2) == "audio" then
-        sprintf('cannot be checked here -- needs audio (%p in the graph)',
-                [% r(5) %])
+        sprintf('cannot be checked on this machine -- it needs sound (%p %ps)',
+                [% r(5), r(6) %])
     elseif r(2) == "covered" then
         sprintf('%p%% of running text, over %p words (%p, need %p%%)',
                 [% r(3), r(5), r(6), r(4) %])
     elseif r(2) == "unbuilt" then
-        'needs the content build (not measured yet)'
+        'not measured yet -- the material for it is not installed'
     elseif r(6) == 0 and r(9) == 0 then
         ;;; Nothing to read yet rather than nought per cent.  A student
         ;;; who has not been asked anything this period has not failed
         ;;; it, and 0% on screen says they have.
-        sprintf('no reviews yet this period (needs %p)', [% r(8) %])
+        sprintf('no reviews yet this month (%p to review)', [% r(8) %])
     elseif r(6) == 0 then
-        sprintf('all %p settled, nothing owed this period', [% r(9) %])
+        sprintf('all %p known for good, nothing to do this month', [% r(9) %])
     else
-        sprintf('%p%% right, %p%% within %pms at the latest review; %p reviewed and %p settled of %p (need %p)',
-                [% r(3), r(4), r(5), r(6), r(9), r(8), r(7) %])
+        sprintf('%p%% right, %p%% within %p seconds; %p of %p reviewed this month, %p known for good (need %p%%)',
+                [% r(3), r(4), lp_secs(r(5)), r(6), r(8), r(9), r(7) %])
     endif -> txt;
 enddefine;
 
@@ -5948,8 +6727,8 @@ enddefine;
 ;;; and holding the door shut on it would mean a student without a voice
 ;;; configured could never leave pre-school however well they read.  So
 ;;; an unmeasurable criterion is excused and SAID, by name, every time
-;;; the level is reported: excusing something quietly would be the
-;;; comfortable averaging the whole tier system exists to prevent.
+;;; the level is reported: excusing something without saying so would be
+;;; the comfortable averaging the whole tier system exists to prevent.
 
 define lp_criterion_met(r) -> (met, excused);
     lvars r, met = false, excused = false;
@@ -6049,7 +6828,7 @@ define lp_advance() -> moved;
     nxt -> moved;
 enddefine;
 
-;;; Said rather than done quietly, and said once.  A student who has
+;;; Said out loud, not just done, and said once.  A student who has
 ;;; just finished a rung should be told by the teacher, not discover it
 ;;; from a status screen three sessions later.
 define lp_announce_advance();
@@ -6229,8 +7008,9 @@ define lp_progress_span() -> n;
 enddefine;
 
 ;;; What a procedure prints, as a string.  printf goes through cucharout,
-;;; so that is the seam.  For the server, which has to send a client the
-;;; same lines the TUI shows rather than have every client word them.
+;;; so that is where to intercept it.  For the server, which has to send
+;;; a client the same lines the TUI shows rather than have every client
+;;; word them.
 define lp_printed(proc) -> s;
     lvars proc, s, buf = [];
     dlocal cucharout = procedure(c); lvars c; conspair(c, buf) -> buf endprocedure;
@@ -6352,6 +7132,242 @@ define lp_practice(limit);
     endif;
 enddefine;
 
+;;; ------------------------------------------------- phrases by scenario
+;;; PHRASES WITHOUT A CURRICULUM.  Some students do not want the ladder.
+;;; They have a trip, an interview or a meeting coming, and want the
+;;; sentences for it and not the hiragana, the vocabulary or the order
+;;; that builds to them.  So a phrase round asks the phrases of one
+;;; SCENARIO (the `situation` each phrase is already filed under), ignores
+;;; the prerequisites and the level, and does not depend on the goal.
+;;;
+;;; It is unscored in the sense :drill is -- phase `practice`: every
+;;; answer is journalled, none moves a belief or a review.  A student
+;;; who failed a round at four seconds has learned something about
+;;; four seconds, not that they no longer know where the station is.
+;;;
+;;; WITH A CLOCK it is the time attack.  Japanese speakers are well
+;;; known to know far more English than they can produce on demand, and
+;;; what is missing is not the word but the speed -- a long pause in
+;;; front of a person who is waiting.  Practising only with unlimited time
+;;; practises the part that was never the problem.
+
+vars procedure lp_asked, lp_split2;
+
+lconstant ROUND_SIZE = 10, ATTACK_SECS = 8, ATTACK_MIN = 2, ATTACK_MAX = 60;
+
+;;; The round's numbers, for the other door (server.p): an lconstant
+;;; stops at the end of this file.
+define lp_phrase_defaults() -> (size, secs, lo, hi);
+    lvars (size, secs, lo, hi) = (ROUND_SIZE, ATTACK_SECS, ATTACK_MIN, ATTACK_MAX);
+enddefine;
+
+;;; The situations this language has phrases for, in the order the file
+;;; lists them.
+;;; The goal a situation's phrases are for: a client lists the ones for
+;;; work apart from the ones for a trip.
+define lp_situation_goal(sit) -> g;
+    lvars sit, g = "travel", i;
+    for i in lp_items do
+        if lp_situs(i) == sit then lp_phrase_goals(i) -> g; return endif
+    endfor;
+enddefine;
+
+define lp_phrase_situations() -> sits;
+    lvars sits = [], i, st;
+    for i in lp_items do
+        nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+        lp_situs(i) -> st;
+        if st and not(member(st, sits)) then sits <> [^st] -> sits endif;
+    endfor;
+enddefine;
+
+;;; The phrases of a situation (false: all of them), in file order.
+define lp_phrase_items(sit) -> out;
+    lvars sit, out, i;
+    [% for i in lp_items do
+           nextunless(lp_kind(i) == "phrase" and lp_ilang(i) == lp_lang);
+           nextunless(not(sit) or lp_situs(i) == sit);
+           nextunless(lp_drillable_on(i, "read"));
+           i
+       endfor %] -> out;
+enddefine;
+
+;;; WHICH N TO ASK.  What was missed the last time round first, then what
+;;; has never been asked, then the rest by how seldom it has been asked.
+;;; Nothing is kept for it: the journal already says what happened.
+define lp_phrase_pick(items, n) -> out;
+    lvars items, n, out = [], last = newproperty([], 64, false, "perm"),
+          e, i, rank = newproperty([], 64, 0, "perm"),
+          asked = newproperty([], 64, 0, "perm");
+    for e in lp_journal do
+        ;;; Newest first, so the first sighting is the latest answer.
+        unless last(e(1)) then e(4) -> last(e(1)) endunless;
+        asked(e(1)) + 1 -> asked(e(1));
+    endfor;
+    for i in items do
+        if not(last(i)) then 1
+        elseif lp_outcome_ok(last(i)) then 2
+        else 0 endif -> rank(i);
+    endfor;
+    ;;; A stable selection: the lowest rank, then the least asked, then
+    ;;; file order -- done n times over a list of at most fifty.
+    until length(out) >= n or items == [] do
+        lvars best = false, ba;
+        for i in items do
+            if not(best) or rank(i) < rank(best)
+            or (rank(i) = rank(best) and asked(i) < ba) then
+                i -> best; asked(i) -> ba;
+            endif;
+        endfor;
+        quitunless(best);
+        out <> [^best] -> out;
+        [% for i in items do unless i == best then i endunless endfor %] -> items;
+    enduntil;
+enddefine;
+
+;;; How many of a situation's phrases (false: of them all) can be asked
+;;; as replies.
+define lp_phrase_replies(sit) -> n;
+    lvars sit, n;
+    dlocal lp_phrase_say = "reply";
+    length(lp_phrase_items(sit)) -> n;
+enddefine;
+
+define lp_phrase_listing();
+    lvars st, n, r, t = lp_phrase_items(false), anyr = lp_phrase_replies(false) > 0;
+    printf('\n  Scenarios (%p phrases in all):\n', [% length(t) %]);
+    for st in lp_phrase_situations() do
+        length(lp_phrase_items(st)) -> n;
+        lp_phrase_replies(st) -> r;
+        if r > 0 then
+            printf('    %p  (%p, %p to reply with)\n', [% st, n, r %]);
+        else
+            printf('    %p  (%p)\n', [% st, n %]);
+        endif;
+    endfor;
+    printf('\n  :phrases <scenario>           practise them, no clock\n');
+    printf('  :attack [secs] <scenario>     the same against a clock: %p seconds each\n',
+           [% ATTACK_SECS %]);
+    if anyr then
+        printf('  add  say,  understand  or  reply  to choose how they are asked\n');
+        printf('  reply: you are shown what someone says to you, and pick your answer\n');
+    else
+        printf('  add  say  or  understand  to choose the direction\n');
+    endif;
+enddefine;
+
+
+;;; Parse `[secs] [scenario] [say|understand]`, in any order.  Returns
+;;; (ok, secs, scenario, say).  A word that is none of those is refused
+;;; by name and not skipped: "tran" turning into "every scenario" is
+;;; a round the student did not ask for.
+define lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
+    lvars arg, timed, ok = true, secs = false, sit = false, w, rest = arg, a2, n,
+          say = (lp_lang == "en");
+    if timed then ATTACK_SECS -> secs endif;
+    until rest = '' do
+        lp_split2(rest) -> (w, a2);
+        a2 -> rest;
+        lp_lower(w) -> w;
+        strnumber(w) -> n;
+        if n and timed and isinteger(n) then
+            if n < ATTACK_MIN or n > ATTACK_MAX then
+                printf('  %p to %p seconds, please.\n', [% ATTACK_MIN, ATTACK_MAX %]);
+                false -> ok; return;
+            endif;
+            n -> secs;
+        elseif w = 'say' then true -> say;
+        elseif w = 'reply' or w = 'answer' then "reply" -> say;
+        elseif w = 'understand' or w = 'hear' then false -> say;
+        elseif member(consword(w), lp_phrase_situations()) then consword(w) -> sit;
+        else
+            printf('  There is no "%p" here.\n', [^w]);
+            false -> ok; return;
+        endif;
+    enduntil;
+enddefine;
+
+define lp_phrase_round(secs, sit, say);
+    lvars secs, sit, say, items, item, n = 0, nright = 0,
+          nlate = 0, nwrong = 0, nskip = 0, rights = [], missed = [], q, t, l;
+    dlocal lp_phase = "practice", lp_allow_later = false,
+           lp_phrase_say = say, lp_limit_ms = (secs and secs * 1000);
+    ;;; After the direction is set: whether a phrase can be asked depends
+    ;;; on which way, and a phrase that cannot would end the round.
+    lp_phrase_items(sit) -> items;
+    if items == [] then
+        printf('  No %p to practise%p.\n',
+               [% if say == "reply" then 'replies' else 'phrases' endif,
+                  if sit then ' in ' <> (sit sys_>< '') else '' endif %]);
+        return;
+    endif;
+    lp_phrase_pick(items, ROUND_SIZE) -> items;
+    printf('\n  %p: %p phrase(s)%p, %p.\n',
+           [% if secs then 'TIME ATTACK' else 'Phrase practice' endif,
+              length(items),
+              if sit then ' -- ' <> (sit sys_>< '') else '' endif,
+              if say == "reply" then 'what do you say back'
+              elseif say then 'say it' else 'what does it mean' endif %]);
+    if secs then
+        printf('  %p seconds for each.  No answer in time is wrong.\n', [% secs %]);
+    endif;
+    printf('  Nothing here changes your level or your reviews.\n');
+    for item in items do
+        quitunless(lp_drill(item, "read"));
+        nextunless(lp_last_outcome);
+        n + 1 -> n;
+        lp_last_outcome -> q;
+        if q == "right" then nright + 1 -> nright; rights <> [^lp_last_ms] -> rights
+        elseif q == "late" then nlate + 1 -> nlate
+        elseif q == "skip" then nskip + 1 -> nskip
+        else nwrong + 1 -> nwrong endif;
+        unless q == "right" then missed <> [^item] -> missed endunless;
+    endfor;
+    returnif(n == 0);
+    printf('\n  %p of %p right', [% nright, n %]);
+    if secs then
+        printf(' inside %p s', [% secs %]);
+        if nlate > 0 then printf(' -- %p out of time', [% nlate %]) endif;
+        if rights /== [] then
+            syssort(rights, nonop <) -> l;
+            printf('.\n  Right answers took %p s at the quickest, %p s in the middle',
+                   [% lp_secs(hd(l)), lp_secs(l(((length(l) + 1) div 2))) %]);
+        endif;
+    endif;
+    printf('.\n');
+    if missed /== [] then
+        printf('\n  Again, these:\n');
+        for item in missed do
+            lp_any_form(item) -> t;
+            if say == "reply" and lp_cues(item) /== [] then
+                printf('    %p\n', [% lp_any_form(hd(lp_cues(item))) %]);
+                printf('      -> %p   %p\n',
+                       [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+            else
+                printf('    %p   %p\n',
+                       [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
+            endif;
+        endfor;
+        printf('  Run it again: those come first.\n');
+    elseif secs and secs > 3 then
+        printf('  All in time.  Try :attack %p.\n', [% max(ATTACK_MIN, secs - 2) %]);
+    endif;
+enddefine;
+
+define lp_phrase_command(arg, timed);
+    lvars arg, timed, ok, secs, sit, say;
+    if lp_phrase_items(false) == [] then
+        printf('  There are no phrases for %p yet.\n', [^lp_lang]);
+        return;
+    endif;
+    if arg = '' and not(timed) or arg = '?' or arg = 'list' then
+        lp_phrase_listing(); return;
+    endif;
+    lp_phrase_args(arg, timed) -> (ok, secs, sit, say);
+    unless ok then lp_phrase_listing(); return endunless;
+    lp_phrase_round(secs, sit, say);
+enddefine;
+
 ;;; WHAT TO WORK ON, BY NAME.  "64% within 2000ms" tells a student they
 ;;; are slow and not at what; the criterion is held by particular kana,
 ;;; and those are what the next sitting can do something about.  For
@@ -6373,8 +7389,11 @@ define lp_status_work();
             -> (acc, fast, rd, misses);
         length(items) - rd - lp_settled_count(items) -> n;
         nextif(misses == [] and n <= 0);
+        ;;; Nothing reviewed yet is already what the line above says;
+        ;;; repeating every criterion here buried the ones with a name.
+        nextif(misses == [] and rd == 0);
         unless said then
-            printf('\n    to work on (slow or missed at the latest review) -- :drill practises them:\n');
+            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
             true -> said;
         endunless;
         ;;; A set of one is the criterion itself: naming the item again
@@ -6387,12 +7406,12 @@ define lp_status_work();
                else (lp_any_form(m(1)) sys_>< '') <> ' ' <> x
                endif
            endfor %] -> shown;
-        printf('      %p: ', [% lp_term_str(c) %]);
+        printf('      %p: ', [% lp_crit_plain(c) %]);
         if shown /== [] then
             for x in shown do printf('%p  ', [^x]) endfor;
         endif;
         if n > 0 then
-            printf('(%p not reviewed yet this period)', [^n]);
+            printf('(%p not reviewed yet this month)', [^n]);
         endif;
         printf('\n');
     endfor;
@@ -6400,22 +7419,26 @@ enddefine;
 
 define lp_status();
     lvars r;
-    printf('\n  %p, %p -- level %p, period %p\n',
-           [% lp_display or (lp_user sys_>< ''), lp_lang, lp_level,
-              lp_period_n %]);
+    printf('\n  %p, learning %p -- %p level, month %p\n',
+           [% lp_display or (lp_user sys_>< ''),
+              if lp_lang == "ja" then 'Japanese' elseif lp_lang == "en" then 'English'
+              else lp_lang endif,
+              lp_level_title(lp_level), lp_period_n %]);
     printf('    learning for: %p%p\n',
            [% lp_goal(),
               if lp_goal_set_for() then ''
-              else ' (assumed -- :goal to tell me)' endif %]);
+              else ' (a guess -- :goal tells me)' endif %]);
+    printf('\n    To finish this level:\n');
     for r in lp_status_rows() do
-        printf('    %p: %p\n', [% r(1), lp_status_text(r) %]);
+        printf('    %p: %p\n', [% lp_crit_plain(r(1)), lp_status_text(r) %]);
     endfor;
-    if lp_goal() == "travel" then
+    if lp_goal() == "travel" or lp_goal() == "business" then
         lvars pr, ph, pt;
         lp_phrase_counts() -> (pr, ph, pt);
         if pt > 0 then
-            printf('    phrases for the trip: %p of %p read, %p by ear\n',
-                   [% pr, pt, ph %]);
+            printf('    phrases for %p: %p of %p read, %p by ear\n',
+                   [% if lp_goal() == "travel" then 'the trip' else 'work' endif,
+                      pr, pt, ph %]);
             lvars un, ul;
             lp_phrase_unsaid() -> (un, ul);
             if un > 0 then
@@ -6435,14 +7458,14 @@ define lp_status();
     [% for q in lexcused do unless member(q, aside) then q endunless endfor %]
         -> lexcused;
     if aside /== [] then
-        printf('    outside your goal (%p), so not holding you up: %p\n',
-               [% lp_goal(), aside %]);
+        printf('    not needed for your goal (%p): %p\n',
+               [% lp_goal(), lp_crit_list(aside) %]);
     endif;
     if lexcused /== [] then
-        ;;; By name, every time.  Excusing something quietly would be
-        ;;; the comfortable averaging the tiers exist to prevent.
-        printf('    not checkable here, so not holding you up: %p\n',
-               [^lexcused]);
+        ;;; By name, every time.  Excusing something without saying so
+        ;;; would be the comfortable averaging the tiers exist to prevent.
+        printf('    not checked on this machine, so not holding you back: %p\n',
+               [% lp_crit_list(lexcused) %]);
     endif;
     ;;; Able to, and not doing it: said, so that "0 of 50 by ear" is not
     ;;; read as fifty words nobody has learned.
@@ -6453,17 +7476,19 @@ define lp_status();
     endif;
     if lpassed then
         printf('    %p is finished%p\n',
-               [% lp_level,
+               [% lp_level_title(lp_level),
                   if lp_level_next() then
-                      ' -- ' sys_>< (lp_level_next() sys_>< '') sys_>< ' is next'
+                      ' -- ' sys_>< lp_level_title(lp_level_next()) sys_>< ' is next'
                   else ' -- and it is the top of the ladder' endif %]);
-    elseif lunmet /== [] then
-        printf('    still to finish %p: %p\n', [% lp_level, lunmet %]);
+    elseif lunmet /== [] and lmet /== [] then
+        ;;; Only when some are done: with none met, it is the table again.
+        printf('    still to do before %p is finished: %p\n',
+               [% lp_level_title(lp_level), lp_crit_list(lunmet) %]);
     endif;
-    printf('    %p items ready to teach now', [% length(lp_plan()) %]);
+    printf('    %p new things ready to learn', [% length(lp_plan()) %]);
 ;;; `owed` and not `rev`, which is a procedure in this language.
     lvars owed = lp_review_count();
-    if owed > 0 then printf(', %p waiting to come round again', [% owed %]) endif;
+    if owed > 0 then printf(', and %p to review', [% owed %]) endif;
     printf('\n');
     ;;; Nothing owed today is not the same as nothing left to do, and a
     ;;; student who has just mastered everything in sight should be told
@@ -6542,7 +7567,7 @@ enddefine;
 ;;;                -- a limit of this build, recorded in
 ;;;                docs/langpop-pronunciation.md
 ;;;   unmeasured   nothing measures this criterion at all
-;;;                -- the honest verdict for coverage/2
+;;;                -- the correct verdict for coverage/2
 ;;;
 ;;; Only `short` is allowed to be large.  The others are each a claim the
 ;;; ladder makes and cannot cash.
@@ -6602,6 +7627,12 @@ define lp_renderable(item, ch) -> yes;
     ;;; there renderable and askable are the same question.
     returnunless(ch == "hear")(lp_probeable(item, ch) -> yes);
     returnunless(lp_audio_loaded);
+    ;;; A number heard: its texts are written out in count.p, so there is
+    ;;; always something to say once the voice is there.
+    if lp_kind(item) == "counter" then
+        (lp_count_hear_part(item) /== false) -> yes;
+        return;
+    endif;
     ;;; A contrast has no written form of its own -- it is not a word --
     ;;; so it is asked through the two words it keeps apart, and what has
     ;;; to be sayable is them.
@@ -6650,6 +7681,24 @@ define lp_probe_breadth(item) -> n;
         ;;; they are two different questions to a learner who has
         ;;; learned only one of the two words.
         2 -> n;
+    elseif lp_kind(item) == "manner" then
+        length(lp_manner_asks(item)) -> n;
+    elseif lp_kind(item) == "counter" and lp_counts(item) then
+        ;;; A counter is asked with a different number each time: as
+        ;;; many questions as its practice range has numbers, and a date
+        ;;; sum has more than anyone will answer.
+        if lp_counts(item) == "calendar" then 1000 -> n
+        elseif lp_count_hear_part(item) then
+            0 -> n;
+            lvars g;
+            for g in lp_count_hear_set(lp_count_hear_part(item)) do
+                n + length(g) -> n
+            endfor;
+        elseif lp_count_known(lp_counts(item)) then
+            lvars plo, phi;
+            lp_count_practice(lp_counts(item)) -> (plo, phi);
+            phi - plo + 1 -> n;
+        endif;
     elseif lp_kind(item) == "sound" and lp_pairs_of(item) /== [] then
         ;;; One question per confusion pair, which is why four pairs were
         ;;; written for most contrasts: AUDIT_THIN is three.
@@ -6739,9 +7788,9 @@ define lp_audit_one(crit, level) -> (verdict, have, askable, want, silent);
     else
         ;;; An item-set criterion: recognise/1, skill/1.  Accuracy is
         ;;; measured over the answers given, so an item nobody can be
-        ;;; asked about does not cap the percentage -- it quietly leaves
-        ;;; the measurement, which is worse.  Both numbers are reported
-        ;;; so that a criterion measured over part of its set says so.
+        ;;; asked about does not cap the percentage -- it leaves
+        ;;; the measurement without a trace, which is worse.  Both numbers
+        ;;; are reported so that a criterion measured over part of its set says so.
         lp_criterion_items(crit) -> items;
         length(items) -> have;
         lvars audible = 0, rend = 0;
@@ -6814,12 +7863,15 @@ enddefine;
 ;;; it is: a rung with no exit is a bug in the ladder, an unmeasured
 ;;; criterion is a hole in the design, short is curation, and needs
 ;;; audio is a limit of this build that is written down elsewhere.
-define lp_audit_rungs() -> rows;
-    lvars l, r, rows = [], lang, level, n, verdict, seen;
+;;; From the criteria rows, which the caller passes in.  This used to
+;;; call lp_audit() once per rung, inside the loop over the ladders, so
+;;; --audit ran the whole audit thirteen times and took half a minute.
+define lp_audit_rungs_of(crows) -> rows;
+    lvars crows, l, r, rows = [], lang, level, n, verdict, seen;
     for l in lp_ladders do
         hd(l) -> lang; hd(tl(tl(l))) -> level;
         [] -> seen; 0 -> n;
-        for r in lp_audit() do
+        for r in crows do
             nextunless(r(1) == lang and r(2) == level);
             n + 1 -> n;
             unless member(r(4), seen) then seen <> [% r(4) %] -> seen endunless;
@@ -6843,14 +7895,18 @@ define lp_audit_rungs() -> rows;
     endfor;
 enddefine;
 
+define lp_audit_rungs() -> rows;
+    lp_audit_rungs_of(lp_audit()) -> rows;
+enddefine;
+
 ;;; A RUNG BLOCKED ONLY BY AUDIO CAN STILL BE LEFT, and saying "not yet"
 ;;; of it contradicted the engine, which excuses a criterion nothing here
 ;;; can measure and moves the student up.  Two different questions were
 ;;; being answered with one word: can this rung be left (yes), and will
 ;;; everything on it have been measured when it is (no).  Both are worth
 ;;; printing and only the first is a blocker.
-define lp_audit_rungs_show();
-    lvars r, rows = lp_audit_rungs(), bad = 0, excused = 0;
+define lp_audit_rungs_show(crows);
+    lvars crows, r, rows = lp_audit_rungs_of(crows), bad = 0, excused = 0;
     printf('\n  %p%p%p%p\n',
            [% lp_pad('lang', 6), lp_pad('level', 11),
               lp_pad('criteria', 10), 'can it be left?' %]);
@@ -6907,7 +7963,7 @@ define lp_audit_show();
     endfor;
     ;;; Said plainly, because the three are not the same problem and a
     ;;; single "N failing" would hide which of them anyone can fix.
-    lp_audit_rungs_show();
+    lp_audit_rungs_show(rows);
     printf('\n  thin        = passes on fewer than %p askable items\n', [^AUDIT_THIN]);
     printf('  short       = curation: the criterion works, the content is thin\n');
     printf('  unrendered  = the content is there and unsaid: run --audio <level>\n');
@@ -7078,7 +8134,7 @@ define lp_roll_guess_full(user, typed_name) -> (other, display, why);
     ;;; A WORD, because a student id is a word everywhere else in here
     ;;; (lp_user, lp_bkey, the profile path).  The roll's own keys are
     ;;; strings because they came back through JSON, and handing one of
-    ;;; those out would make the caller's == comparisons quietly fail --
+    ;;; those out would make the caller's == comparisons fail --
     ;;; a word and a string with the same characters print identically.
     (consword(best sys_>< ''), bd, bw) -> (other, display, why);
 enddefine;
@@ -7511,7 +8567,7 @@ define lp_show_audio(arg);
     elseif arg = 'off' then
         false -> lp_sound;
         printf('  Sound off.  No listening questions until :audio on --\n');
-        printf('  whatever needs your ear waits for it.\n');
+        printf('  anything asked by ear waits until then.\n');
     elseif arg = '' then
         printf('  Sound is %p.  (:audio on, :audio off)\n',
                [% if lp_sound then 'on' else 'off' endif %]);
@@ -7551,6 +8607,10 @@ define lp_help();
     printf('  :status          the exit criteria of this level, measured\n');
     printf('  :progress        the last four weeks, a mark a day, and the trend\n');
     printf('  :drill           practise what :status says is slow -- unscored, timed\n');
+    printf('  :phrases         practise phrases for a situation, with no course to follow\n');
+    printf('                   (add say, understand or reply to choose how they are asked;\n');
+    printf('                   reply shows what someone says to you)\n');
+    printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
     printf('  :place           find out where you are, instead of guessing\n');
     printf('  :oops            that answer was an accident -- ask me again later\n');
     if lp_has_syllabary() then
@@ -7627,8 +8687,8 @@ define lp_hear_plan() -> items;
         nextunless(lp_level_index(lp_ilevel(i)) >= 0
                    and lp_level_index(lp_ilevel(i)) <= top);
         nextunless(member("hear", lp_channels(i)));
-        ;;; a phrase is for a trip: see lp_plan
-        nextif(lp_kind(i) == "phrase" and lp_goal() /== "travel");
+        ;;; a phrase is for a trip or for work: see lp_plan
+        nextif(lp_kind(i) == "phrase" and not(lp_phrase_wanted(i)));
         ;;; Hearing comes after reading ON AN ITEM THAT CAN BE READ.  A
         ;;; sound contrast cannot: its channels are [hear speak], so its
         ;;; read belief is 0.0 forever, and this gate -- written for
@@ -7714,9 +8774,15 @@ define lp_choose_hear() -> best;
     lvars best = false, i, b, a, bb = false, ba = false, fresh,
           pool = lp_hear_plan(), e, last = false, rest;
     if lp_hear_words_only then
-        ;;; and a phrase, which no criterion counts and a trip is made of
+        ;;; and a phrase, which no criterion counts and a trip is made of,
+        ;;; and a number heard, which counting(Part) does.  "counting"
+        ;;; is that last alone: a reader's goal sets listening aside but
+        ;;; not numbers by ear (lp_goal_outside).
         [% for i in pool do
-               if lp_kind(i) == "word" or lp_kind(i) == "phrase" then i endif
+               if lp_kind(i) == "counter"
+               or (lp_hear_words_only /== "counting"
+                   and (lp_kind(i) == "word" or lp_kind(i) == "phrase"))
+               then i endif
            endfor %] -> pool;
     endif;
     ;;; NOT TWO CONTRASTS RUNNING, when there is a word waiting.  Weakest
@@ -7823,9 +8889,9 @@ enddefine;
 ;;; a length pair -- keeps the fourth, because kana by ear at a higher
 ;;; rate was measured and put the words off by two thousand answers.
 define lp_hear_every_words() -> n;
-    ;;; and for travel, where the phrases by ear are all a student who
+    ;;; and for travel and business, where the phrases by ear are all a student who
     ;;; cannot yet read kana has of the trip
-    lvars n = if lp_goal() == "conversation" or lp_goal() == "travel"
+    lvars n = if member(lp_goal(), [conversation travel business])
               then 2 else HEAR_EVERY endif;
 enddefine;
 
@@ -7856,8 +8922,9 @@ define lp_next();
     ;;; 2,694th answer of 3,000 instead of the first thousand.  So a word
     ;;; already read waits for nothing; a kana by ear keeps its place
     ;;; after the reviews, below.
-    if (lp_asked_n + 1) mod lp_hear_every_words() == 0 and not(lp_goal_outside_hear()) then
-        dlocal lp_hear_words_only = true;
+    if (lp_asked_n + 1) mod lp_hear_every_words() == 0 then
+        dlocal lp_hear_words_only =
+            if lp_goal_outside_hear() then "counting" else true endif;
         lp_choose_hear() -> hitem;
         false -> lp_hear_words_only;
         if hitem then lp_drill(hitem, "hear").erase; return endif;
@@ -7961,6 +9028,10 @@ define lp_session();
             elseif cmd = 'progress' or cmd = 'stats' then lp_progress();
             elseif cmd = 'drill' or cmd = 'practice' then
                 lp_practice(strnumber(arg));
+            elseif cmd = 'phrases' or cmd = 'phrase' then
+                lp_phrase_command(arg, false);
+            elseif cmd = 'attack' or cmd = 'timeattack' then
+                lp_phrase_command(arg, true);
             elseif cmd = 'place' then lp_place_run();
             elseif cmd = 'oops' then
                 if not(lp_aid("oops")) then
@@ -8092,7 +9163,7 @@ enddefine;
 ;;; the terms the voice is on: named or absent, and absent without
 ;;; consequence.  That rule is what lets the suites pass on a machine
 ;;; with nothing installed, and it has a cost: a feature whose program is
-;;; missing does not fail, it quietly is not there.  The listening half
+;;; missing does not fail, it is simply not there.  The listening half
 ;;; of a rung is "not checkable here", a kana stays short, a card opens
 ;;; nowhere, and nothing says a `brew install` would change it.
 ;;;
@@ -8575,7 +9646,7 @@ enddefine;
 ;;; it, so `./langpop --lang` -- or any of the others with the value left
 ;;; off -- died with MISHAP NON-EMPTY LIST NEEDED and a Pop-11 stack
 ;;; trace, which tells a teacher nothing at all.  --voicetest is not in
-;;; the list: its item is genuinely optional and it already looks before
+;;; the list: its item is optional and it already looks before
 ;;; it takes.
 lconstant NEEDS_VALUE = ['--lang' '--l1' '--user' '--name' '--data'
                          '--day-ms' '--chart' '--audio' '--rate'];

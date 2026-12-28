@@ -368,7 +368,7 @@ define ora_study() -> did;
 
     ;;; An unprobeable item reported for ever asymptotes at TIER2_CAP and
     ;;; never leaves the plan, so the tutor will hand it out again and
-    ;;; again -- which is honest of the tutor and would be an endless run
+    ;;; again -- which is right for the tutor and would be an endless run
     ;;; for the oracle.  Three reports is enough to test the path.
     returnif(ora_assigned(itemw) >= 3);
     ora_assigned(itemw) + 1 -> ora_assigned(itemw);
@@ -569,7 +569,7 @@ define ora_turn() -> more;
     ora_truth(itemw, shape, prompt, options) -> truth;
     if truth == [] then
         ;;; this side cannot know the answer (a listening pair): decline
-        ;;; honestly rather than guess, and expect a recorded skip
+        ;;; rather than guess, and expect a recorded skip
         '' -> given; 'skip' -> intent;
         ;;; It still has a competence, for the arithmetic at the end of
         ;;; the turn: without one, the first pair with an `expected` in
@@ -696,7 +696,7 @@ define ora_turn() -> more;
     ;;; the belief under MASTERY takes the item off the ladder entirely,
     ;;; and relearning it starts again at the first rung -- so counting
     ;;; reviews without this said "a burned item came back" about an item
-    ;;; that had honestly been forgotten and learned again.  It is the
+    ;;; that had in fact been forgotten and learned again.  It is the
     ;;; belief and not the outcome that decides, because a requeued
     ;;; LEARNING question about a mastered item can drop it just as a
     ;;; failed review can.
@@ -708,7 +708,7 @@ define ora_turn() -> more;
     ;;; known" and `channel_belief` answers "how is this channel going".
     ;;; Reading the gate belief here left the hear ladder unpoliced, and
     ;;; the harness reported burned items coming back when what had
-    ;;; happened was an honest fall out of mastery by ear.
+    ;;; happened was an ordinary fall out of mastery by ear.
     lvars chbel = (ora_p(res, 'channel_belief') or post) * 1.0;
     if chbel < MASTERY then 0 -> ora_passed(ora_rkey(itemw, chw)) endif;
 
@@ -736,7 +736,7 @@ enddefine;
 ;;;     return the same head every time, and a driver looping on it
 ;;;     asked about the same kana four times running;
 ;;;   - nothing is asked again once an answer to it was RECORDED (a slip
-;;;     is not recorded, so the retry is the same question, honestly);
+;;;     is not recorded, so the retry may be the same question);
 ;;;   - every axis the report places is one the transcript agrees was
 ;;;     passed: accuracy >= 0.75 over that axis's items at that level,
 ;;;     with the sample quorum met.

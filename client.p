@@ -3,8 +3,8 @@
    Same session as Proposal A, same teacher, same questions -- but this
    program holds no graph, no beliefs and no judgment.  It asks the server
    what to show and sends back what the student typed.  Everything it can
-   do, an application in any language can do, which is the only honest
-   test of an API: the reference client has no private door.
+   do, an application in any language can do, which is what tests an
+   API: the reference client has no private door.
 
        ./langpop server --port 7801 &
        ./langpop client --port 7801 --user bob
@@ -120,7 +120,7 @@ enddefine;
 ;;; on the server at langpop/next, because latency sits in the exit
 ;;; criteria and a criterion whose stopwatch is held by the client is
 ;;; worth nothing -- test_langpop_server.p pins that down by sending a
-;;; dishonest figure and checking the reply says latency_source server.
+;;; made-up figure and checking the reply says latency_source server.
 ;;;
 ;;; What a client may own is the clock the student can SEE.  How long
 ;;; this sitting has run is not evidence about any item, nobody is graded
@@ -220,10 +220,12 @@ define help();
     printf('  :status          the exit criteria of this level, measured\n');
     printf('  :progress        the last four weeks, a mark a day, and the trend\n');
     printf('  :drill           practise what was slow at its latest review -- unscored\n');
+    printf('  :phrases         practise phrases for a situation, with no course to follow\n');
+    printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
     printf('  :card <item>     ask the tutor to draw it\n');
     printf('  :assign          something to do away from the keyboard\n');
     printf('  :report <n> ok | 17/20\n');
-    printf('  :goal [name]     what you are learning for (exam, travel, conversation, reading)\n');
+    printf('  :goal [name]     what you are learning for; on its own, lists the choices\n');
     printf('  :time            how long this sitting has run\n');
     printf('  :quit            close the session and stop\n');
 enddefine;
@@ -320,6 +322,197 @@ define do_drill(arg);
 enddefine;
 
 
+;;; ------------------------------------------------- phrases by scenario
+;;; :phrases and :attack, over the protocol.  The round is the server's
+;;; -- which ten, the score, who was late -- and so is the deadline.  What
+;;; this client owns is the clock the student can SEE, on the same terms
+;;; as the sitting clock above: it counts down on the screen and ends the
+;;; wait, and it decides nothing.  When it runs out the client says so
+;;; (`action: timeout`), which the server takes at its word because it is
+;;; an admission; an answer sent in time is judged against the server's
+;;; own clock, less the delay the server measured when this client said
+;;; the question was on the screen (langpop/shown).
+vars rd_line = false, rd_until = 0, rd_limit = 0;
+
+define clock_text(left_ms, limit_ms) -> t;
+    lvars left_ms, limit_ms, t, n = max(0, (left_ms + 999) div 1000), bar = '', i,
+          total = max(1, (limit_ms + 999) div 1000);
+    for i from 1 to total do
+        bar <> (if i <= n then '#' else '.' endif) -> bar;
+    endfor;
+    '  ' <> (n sys_>< '') <> ' s  ' <> bar -> t;
+enddefine;
+
+vars procedure read_by;
+
+;;; Once a second, from inside the blocked read (pop_timeout): redraw the
+;;; line above the prompt, or abandon the read when the time is gone.
+define clock_tick();
+    lvars left = rd_until - (sys_microtime() div 1000), e = consstring(27, 1);
+    if left <= 0 then exitfrom(read_by) endif;
+    printf('%p7%p[1A\r%p[2K%p%p8', [% e, e, e, clock_text(left, rd_limit), e %]);
+    sysflush(popdevout);
+enddefine;
+
+;;; The line is left in rd_line, false when the clock ran out: a
+;;; procedure left by exitfrom returns nothing.
+define read_by(limit_ms, t0);
+    lvars limit_ms, t0;
+    dlocal pop_timeout_secs = 1, pop_timeout = clock_tick, popprompt = '';
+    false -> rd_line;
+    limit_ms -> rd_limit;
+    t0 + limit_ms -> rd_until;
+    readline() -> rd_line;
+enddefine;
+
+;;; `[secs] [scenario] [say|understand|reply]`, in any order.  Only the number
+;;; is checked here; the scenario is the server's to know.
+define phrase_args(arg, timed) -> (limit, sit, dir);
+    lvars arg, timed, limit = false, sit = false, dir = false, w, rest = arg, a2;
+    until rest = '' do
+        split2(rest) -> (w, a2);
+        a2 -> rest;
+        uppertolower(w) -> w;
+        if timed and strnumber(w) and isinteger(strnumber(w)) then
+            strnumber(w) * 1000 -> limit
+        elseif w = 'say' or w = 'understand' or w = 'reply' then w -> dir
+        else w -> sit
+        endif;
+    enduntil;
+enddefine;
+
+define show_scenarios();
+    lvars l = rpc('langpop/phrases', jsonrpc_obj([% 'session_id', lp_sid %])), sc;
+    returnunless(l);
+    printf('\n  Scenarios (%p phrases in all):\n', [% p(l, 'phrases') %]);
+    for sc in_vector (p(l, 'scenarios') or {}) do
+        if (p(sc, 'replies') or 0) > 0 then
+            printf('    %p  (%p, %p to reply with)\n',
+                   [% p(sc, 'name'), p(sc, 'phrases'), p(sc, 'replies') %]);
+        else
+            printf('    %p  (%p)\n', [% p(sc, 'name'), p(sc, 'phrases') %]);
+        endif;
+    endfor;
+    printf('\n  :phrases <scenario>           practise them, no clock\n');
+    printf('  :attack [secs] <scenario>     the same against a clock: %p seconds each\n',
+           [% (p(l, 'default_limit_ms') or 8000) div 1000 %]);
+    if (p(l, 'replies') or 0) > 0 then
+        printf('  add  say,  understand  or  reply  to choose how they are asked\n');
+        printf('  reply: you are shown what someone says to you, and pick your answer\n');
+    else
+        printf('  add  say  or  understand  to choose the direction\n');
+    endif;
+enddefine;
+
+define show_round(r);
+    lvars r, m, lim = p(r, 'limit_ms');
+    printf('\n  %p of %p right', [% p(r, 'right'), p(r, 'asked') %]);
+    if lim then
+        printf(' inside %p s', [% lim div 1000 %]);
+        if p(r, 'late') > 0 then printf(' -- %p out of time', [% p(r, 'late') %]) endif;
+        if p(r, 'quickest_ms') then
+            printf('.\n  Right answers took %p s at the quickest, %p s in the middle',
+                   [% secs(p(r, 'quickest_ms')), secs(p(r, 'median_ms')) %]);
+        endif;
+    endif;
+    printf('.\n');
+    if p(r, 'missed') and length(p(r, 'missed')) > 0 then
+        printf('\n  Again, these:\n');
+        for m in_vector p(r, 'missed') do
+            if p(m, 'cue') then
+                printf('    %p\n      -> %p   %p\n',
+                       [% p(m, 'cue'), p(m, 'text'), p(m, 'gloss') %]);
+            else
+                printf('    %p   %p\n', [% p(m, 'text'), p(m, 'gloss') %]);
+            endif;
+        endfor;
+        printf('  Run it again: those come first.\n');
+    elseif p(r, 'suggest_limit_ms') then
+        printf('  All in time.  Try :attack %p.\n', [% p(r, 'suggest_limit_ms') div 1000 %]);
+    endif;
+enddefine;
+
+define do_phrases(arg, timed);
+    lvars arg, timed, limit, sit, dir, st, r, q, item, opts, i, o, line, ans,
+          t0, lim, cut;
+    if (arg = '' and not(timed)) or arg = '?' or arg = 'list' then
+        show_scenarios(); return;
+    endif;
+    phrase_args(arg, timed) -> (limit, sit, dir);
+    if timed and not(limit) then
+        ;;; The server's default, asked for rather than copied.
+        rpc('langpop/phrases', jsonrpc_obj([% 'session_id', lp_sid %])) -> st;
+        returnunless(st);
+        p(st, 'default_limit_ms') -> limit;
+    endif;
+    rpc('langpop/phrases.start',
+        jsonrpc_obj([% 'session_id', lp_sid,
+                       if sit then 'scenario', sit endif,
+                       if dir then 'direction', dir endif,
+                       if limit then 'limit_ms', limit endif %])) -> st;
+    ;;; Refused: the server has said why, and the listing says what there is.
+    unless st then show_scenarios(); return endunless;
+    p(st, 'round') -> r;
+    printf('\n  %p: %p phrase(s)%p, %p.\n',
+           [% if limit then 'TIME ATTACK' else 'Phrase practice' endif,
+              p(r, 'size'),
+              if p(r, 'scenario') then ' -- ' <> p(r, 'scenario') else '' endif,
+              if p(r, 'direction') = 'reply' then 'what do you say back'
+              elseif p(r, 'direction') = 'say' then 'say it' else 'what does it mean' endif %]);
+    if limit then
+        printf('  %p seconds for each.  No answer in time is wrong.\n', [% limit div 1000 %]);
+    endif;
+    printf('  Nothing here changes your level or your reviews.\n');
+    repeat
+        rpc('langpop/phrases.next', jsonrpc_obj([% 'session_id', lp_sid %])) -> q;
+        returnunless(q);
+        p(q, 'item') -> item;
+        unless item then show_round(p(q, 'round')); return endunless;
+        p(q, 'limit_ms') -> lim;
+        0 -> i;
+        if p(q, 'task') then printf('\n  %p\n', [% p(q, 'task') %]) endif;
+        printf('  %p\n', [% p(q, 'prompt') %]);
+        for o in_vector (p(q, 'options') or {}) do
+            i + 1 -> i; printf('    %p) %p\n', [% i, o %]);
+        endfor;
+        if lim then printf('%p\n', [% clock_text(lim, lim) %]) endif;
+        printf('  -> ');
+        sysflush(popdevout);
+        false -> cut;
+        if lim then
+            ;;; The student's clock starts when it is on the screen, which
+            ;;; is now; telling the server is what lets it start theirs.
+            sys_microtime() div 1000 -> t0;
+            rpc('langpop/shown', jsonrpc_obj([% 'session_id', lp_sid, 'item', item %])).erase;
+            read_by(lim, t0);
+            rd_line -> line;
+            if line == false then true -> cut endif;
+        else
+            readline() -> line;
+        endif;
+        returnif(line == termin);
+        rpc('langpop/answer',
+            jsonrpc_obj([% 'session_id', lp_sid, 'item', item,
+                           if cut then 'action', 'timeout'
+                           else 'answer', trim(line) endif %])) -> ans;
+        returnunless(ans);
+        lp_answered + 1 -> lp_answered;
+        if p(ans, 'correct') then
+            printf('  %p\n', [% p(ans, 'reply') %]);
+        else
+            printf('%p  %p  It is "%p".\n',
+                   [% if cut then '\n' else '' endif, p(ans, 'reply'), p(ans, 'expected') %]);
+        endif;
+        ;;; Whatever was half-typed when the clock ran out is still in the
+        ;;; terminal; taken here, it cannot become the next answer.
+        if cut then
+            printf('  (enter for the next one)  ');
+            sysflush(popdevout);
+            readline().erase;
+        endif;
+    endrepeat;
+enddefine;
+
 define show_plan();
     lvars pl = rpc('langpop/plan', jsonrpc_obj([% 'session_id', lp_sid %])), it;
     returnunless(pl);
@@ -334,7 +527,7 @@ enddefine;
 ;;; The card is rendered and stored on the SERVER.  When the two are the
 ;;; same machine -- which is every run of this pair today -- the client can
 ;;; open the file it was handed.  When they are not, the path is still the
-;;; honest answer: the client says where it is rather than pretending it
+;;; right answer: the client says where it is rather than pretending it
 ;;; can show it, and a remote client that wants the bytes needs a method
 ;;; that sends them, which card.render deliberately is not.
 define show_card(item);
@@ -374,21 +567,33 @@ define show_why(item);
            [% p(w, 'belief'), p(w, 'channel'), p(w, 'mastery_threshold') %]);
 enddefine;
 
+;;; The plain name a server gives a criterion, or its term from an
+;;; older server that does not.
+define lp_c_says(c) -> s;
+    lvars c, s = p(c, 'says');
+    unless s then p(c, 'criterion') -> s endunless;
+enddefine;
+
 define show_status();
     lvars st = rpc('langpop/status', jsonrpc_obj([% 'session_id', lp_sid %])), c;
     returnunless(st);
-    printf('\n  %p, %p -- level %p, period %p\n',
+    printf('\n  %p, %p -- level %p, month %p\n',
            [% p(st, 'display_name'), p(st, 'language'), p(st, 'level'),
               p(st, 'period') %]);
     if p(st, 'goal') then
         printf('    learning for: %p%p\n',
                [% p(st, 'goal'),
                   if p(st, 'goal_assumed') == true
-                  then ' (assumed -- :goal to tell me)' else '' endif %]);
+                  then ' (a guess -- :goal tells me)' else '' endif %]);
     endif;
+    ;;; plain names from an engine that sends them, else the internal ones
     if datalength(p(st, 'outside_goal') or {}) > 0 then
-        printf('    outside your goal, so not holding you up:');
-        for c in_vector p(st, 'outside_goal') do printf(' %p', [^c]) endfor;
+        printf('    not needed for your goal: ');
+        lvars aside = p(st, 'outside_goal_says') or p(st, 'outside_goal'), i;
+        for i from 1 to datalength(aside) do
+            if i > 1 then printf(', ') endif;
+            printf('%p', [% aside(i) %]);
+        endfor;
         printf('\n');
     endif;
     for c in_vector (p(st, 'criteria') or {}) do
@@ -396,19 +601,19 @@ define show_status();
             ;;; Nothing to read yet rather than nought per cent: a
             ;;; student who has not been asked anything this period has
             ;;; not failed it.
-            printf('    %p: no reviews yet this period (needs %p)\n',
-                   [% p(c, 'criterion'), p(c, 'need') %]);
+            printf('    %p: no reviews yet this month (%p to review)\n',
+                   [% lp_c_says(c), p(c, 'need') %]);
         elseif p(c, 'kind') = 'measured' then
-            printf('    %p: %p%% right, %p%% within %pms at the latest review, %p of %p reviewed (need %p)\n',
-                   [% p(c, 'criterion'), round(p(c, 'accuracy') * 100),
+            printf('    %p: %p%% right, %p%% within %pms, %p of %p reviewed this month (need %p%%)\n',
+                   [% lp_c_says(c), round(p(c, 'accuracy') * 100),
                       round(p(c, 'within_latency') * 100), p(c, 'latency_ms'),
                       p(c, 'answers'), p(c, 'need'),
                       round(p(c, 'threshold') * 100) %]);
         elseif p(c, 'kind') = 'count' then
             printf('    %p: %p of %p\n',
-                   [% p(c, 'criterion'), p(c, 'have'), p(c, 'want') %]);
+                   [% lp_c_says(c), p(c, 'have'), p(c, 'want') %]);
         else
-            printf('    %p: %p\n', [% p(c, 'criterion'), p(c, 'note') %]);
+            printf('    %p: %p\n', [% lp_c_says(c), p(c, 'note') %]);
         endif;
     endfor;
     ;;; What holds each criterion, by name, as the server reports it.
@@ -418,10 +623,10 @@ define show_status();
         nextunless(datalength(p(c, 'to_work_on') or {}) > 0
                    or (p(c, 'not_reviewed') or 0) > 0);
         unless said then
-            printf('\n    to work on (slow or missed at the latest review) -- :drill practises them:\n');
+            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
             true -> said;
         endunless;
-        printf('      %p: ', [% p(c, 'criterion') %]);
+        printf('      %p: ', [% lp_c_says(c) %]);
         p(c, 'need') == 1 -> one;
         for w in_vector (p(c, 'to_work_on') or {}) do
             if one then
@@ -432,13 +637,13 @@ define show_status();
             endif;
         endfor;
         if (p(c, 'not_reviewed') or 0) > 0 then
-            printf('(%p not reviewed yet this period)', [% p(c, 'not_reviewed') %]);
+            printf('(%p not reviewed yet this month)', [% p(c, 'not_reviewed') %]);
         endif;
         printf('\n');
     endfor;
-    printf('    %p items ready to teach now', [% p(st, 'ready_count') %]);
+    printf('    %p new things ready to learn', [% p(st, 'ready_count') %]);
     if (p(st, 'reviews_due') or 0) > 0 then
-        printf(', %p waiting to come round again', [% p(st, 'reviews_due') %]);
+        printf(', and %p to review', [% p(st, 'reviews_due') %]);
     endif;
     printf('\n');
     ;;; Nothing owed today is not nothing left to do, and the server
@@ -658,7 +863,7 @@ define client_main();
     ;;; handles `pick` and prints `prompt` for everything else.  A
     ;;; listening question's prompt is null by design -- there is nothing
     ;;; to read, that being the question -- and its sound arrives in
-    ;;; `audio` as a path this program never looks at.  So the honest
+    ;;; `audio` as a path this program never looks at.  So the correct
     ;;; declaration is an empty list of formats, and the server stops
     ;;; offering a question this client cannot ask.
     ;;;
@@ -682,7 +887,7 @@ define client_main();
                            ;;; would be shown nothing for and marked wrong
                            ;;; on.  tools/term-image.py exists and could
                            ;;; change this answer; until the TUI actually
-                           ;;; calls it, the honest claim is none.
+                           ;;; calls it, the correct claim is none.
                            'image', jsonrpc_obj([% 'show', {} %])
                        %]) %])) -> sess;
     returnunless(sess);
@@ -720,6 +925,8 @@ define client_main();
                 if arg = '' then printf('  :why <item id>\n') else show_why(arg) endif
             elseif cmd = 'status' then show_status()
             elseif cmd = 'drill' or cmd = 'practice' then do_drill(arg)
+            elseif cmd = 'phrases' or cmd = 'phrase' then do_phrases(arg, false)
+            elseif cmd = 'attack' or cmd = 'timeattack' then do_phrases(arg, true)
             elseif cmd = 'progress' or cmd = 'stats' then show_progress()
             elseif cmd = 'card' then
                 if arg = '' then printf('  :card <item id>\n') else show_card(arg) endif

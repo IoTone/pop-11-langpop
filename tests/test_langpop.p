@@ -38,7 +38,7 @@ check('contrasts are sounds', lp_kind("s_r_l"), "sound");
 ;;; a five-hundred-word one.  Three collided when it did: 店 for `shop`
 ;;; and `store`, 時間 for `time` and `hour`, 高い for `expensive` and
 ;;; `high`.  Not a graph violation, because two Japanese words may
-;;; honestly share an English gloss; a claim about this file, checked
+;;; share an English gloss; a claim about this file, checked
 ;;; here because graph/en/a1.pl makes it.
 lvars enja = newproperty([], 1024, false, "perm"), clash = [], ii, gg;
 for ii in lp_items do
@@ -256,13 +256,73 @@ check('nor is a talker',
 lp_goal_set("travel").erase;
 lp_plan() -> ph_plan;
 check('a traveller is, first', lp_kind(hd(ph_plan)), "phrase");
-check('the thirty-two that need no katakana',
+check('the sixty-two that need no katakana',
       length([% for ph_i in ph_plan do
-                    if lp_kind(ph_i) == "phrase" then ph_i endif endfor %]), 32);
+                    if lp_kind(ph_i) == "phrase" then ph_i endif endfor %]), 62);
 check_false('a loanword waits for it', member("t_toire", ph_plan));
 check_true('with the words after', member("w_neko", ph_plan));
 check('the first thing asked is a phrase', lp_kind(lp_choose(ph_plan)), "phrase");
 lp_goals_reset();
+
+;;; COUNTERS (graph/ja/counting.pl, count.p): at N5, for every goal, once
+;;; the hiragana are read -- which they are here.  A length waits for the
+;;; point in time it counts in: 3時間 after 3時.
+"n5" -> lp_level;
+lvars cn_plan = lp_plan(), cn_i, cn_sh, cn_p, cn_a, cn_o;
+check_true('the counters are in an N5 plan', member("c_fun", cn_plan) and member("c_ji", cn_plan));
+check_false('hours, how long, wait for the hour', member("c_jikan", cn_plan));
+check_false('and the date sum for the dates', member("c_calendar", cn_plan));
+lp_goal_set("travel").erase;
+check_true('a traveller has them too', member("c_en", lp_plan()) and true);
+lp_goals_reset();
+check('a counter is read', lp_channels("c_fun"), [read]);
+check('it is fun in count.p', lp_counts("c_fun"), "fun");
+
+;;; Four readings, one of them the reading of the number shown.
+define cn_number(prompt) -> n;
+    lvars prompt, n = 0, i, ch;
+    for i from 1 to datalength(prompt) do
+        prompt(i) -> ch;
+        if ch >= `0` and ch <= `9` then n * 10 + ch - `0` -> n endif;
+    endfor;
+enddefine;
+for cn_i in [c_fun c_ji c_nichi c_nichi_days c_tsu c_nin c_en c_gatsu c_shuukan] do
+    lp_question(cn_i, "read") -> (cn_sh, cn_p, cn_a, cn_o);
+    check(cn_i sys_>< ' is a choice of four', [% cn_sh, length(cn_o) %], [pick 4]);
+    check(cn_i sys_>< ': the key is its reading',
+          cn_o(strnumber(hd(cn_a))), lp_count_read(cn_number(cn_p), lp_counts(cn_i)));
+    check(cn_i sys_>< ': the others are wrong',
+          [% lvars o; for o in cn_o do
+                 if lp_count_ok(cn_number(cn_p), lp_counts(cn_i), o) then o endif
+             endfor %],
+          [% cn_o(strnumber(hd(cn_a))) %]);
+endfor;
+lp_question("c_fun", "read") -> (cn_sh, cn_p, , );
+check('worked out twice, the same question', [% lp_question("c_fun", "read") %](2), cn_p);
+lp_question("c_nichi", "read") -> (, cn_p, , );
+check_true('a date says it is a date', isstartstring('📅', cn_p));
+lp_question("c_nichi_days", "read") -> (, cn_p, , );
+check_true('a length says it is a length', isstartstring('⏳', cn_p));
+check('the task line says what to do',
+      lp_task_line("c_fun", "read", "pick", '3分'),
+      'READING.  How is this said?  Type its number.');
+
+lp_question("c_calendar", "read") -> (cn_sh, cn_p, cn_a, cn_o);
+check('the date sum is typed', cn_sh, "type");
+check_true('it says what today is', isstartstring('きょう：', cn_p));
+check_true('and takes the day as digits', isnumber(strnumber(hd(cn_a))));
+check_true('or in kana', member(lp_count_read(strnumber(hd(cn_a)), "nichi"), cn_a));
+check('its task line', lp_task_line("c_calendar", "read", "type", cn_p),
+      'DATES.  Work out the date.  Type the day of the month as a number.');
+check('a counter has as many questions as numbers', lp_probe_breadth("c_fun"), 59);
+check('after a date sum, the day is said in kana',
+      lp_count_said("c_calendar", cn_sh, cn_a, cn_o, cn_p),
+      lp_count_read(strnumber(hd(cn_a)), "nichi"));
+lp_question("c_fun", "read") -> (cn_sh, cn_p, cn_a, cn_o);
+check('after a reading, the right reading is said',
+      lp_count_said("c_fun", cn_sh, cn_a, cn_o, cn_p), lp_count_read(cn_number(cn_p), "fun"));
+check_false('anything else has its own audio', lp_count_said("hi_a", "type", ['a'], [], 'あ'));
+"preschool" -> lp_level;
 
 ;;; A probe-carrying skill is NOT a roll-up: mora_count must still be
 ;;; answered, not aggregated -- its requires are teaching order.
@@ -604,7 +664,7 @@ check('off the ladder', t_rev("hi_i"), false);
 check_true('and back in the plan', member("hi_i", lp_plan()) and true);
 
 ;;; A skipped review is the same case -- 0.20 is a steeper fall than a
-;;; wrong answer, and honestly so: the student did not even reach for it.
+;;; wrong answer, as it should be: the student did not even reach for it.
 t_master("hi_u");
 t_due_now("hi_u");
 lp_record_phase("review", "hi_u", "read", 1, "skip", 100);
@@ -807,7 +867,7 @@ check('and it is weekly', advice(1), "weekly");
 check('once a week', advice(2), 1);
 check('for the five minutes they manage', advice(3), 5);
 
-;;; Nothing at all: the smallest honest ask, not a schedule invented out
+;;; Nothing at all: the smallest ask, not a schedule invented out
 ;;; of no evidence.
 [] -> lp_journal;
 lp_schedule_advice() -> advice;
@@ -1039,18 +1099,30 @@ check('a sound cannot be checked by typing',
 check_false('and so it is not drillable', lp_drillable("s_r_l"));
 check_true('while a word is', lp_drillable("w_neko"));
 
-;;; The two options of a trap are its two meanings, and the answer is
-;;; whichever position the English one landed in.
+;;; The two options of a trap are its right meaning and the false
+;;; friend's, in the language the student reads.  They used to be its
+;;; two glosses, which are BOTH right -- 客への奉仕 is what `service`
+;;; means -- and only the English one was marked so.
 lvars (sh2, pr2, ans2, opts2) = lp_question("t_service", lp_primary("t_service"));
 check('prompt is the English word', pr2, 'service');
 check('two options', length(opts2), 2);
-;;; Against the graph's own gloss, not against a copy of its text: the
-;;; trap glosses were rewritten to carry the contrast, and an assertion
-;;; holding a literal fails for a reason that has nothing to do with what
-;;; it was checking.
-check('the answer points at the English meaning',
-      opts2(strnumber(hd(ans2))) sys_>< '',
-      lp_gloss_of("t_service", "en") sys_>< '');
+lvars (tp_r, tp_w) = lp_trap_pick("t_service", lp_learner_lang());
+check('the answer points at the right meaning',
+      opts2(strnumber(hd(ans2))) sys_>< '', tp_r);
+check('and the other is the false friend', 
+      opts2(if hd(ans2) = '1' then 2 else 1 endif) sys_>< '', tp_w);
+;;; Every trap has both, in both reader languages: a missing one would
+;;; make lp_question return none and the trap silently unaskable.
+lvars tp_i, tp_missing = [];
+for tp_i in lp_items do
+    nextunless(lp_term_str(lp_isrc(tp_i)) = 'own(loanword_trap)');
+    lvars tp_l;
+    for tp_l in [ja en] do
+        lvars (a1, a2) = lp_trap_pick(tp_i, tp_l);
+        unless a1 and a2 and a1 /= a2 then tp_missing <> [^tp_i] -> tp_missing endunless;
+    endfor;
+endfor;
+check('every trap has a right and a wrong meaning for both readers', tp_missing, []);
 
 ;;; ---------------------------------------- the confusions, on paper
 ;;; The reading half of a merge.  A learner whose ears do not separate
@@ -1328,7 +1400,7 @@ lp_aids_reset();
 ;;; of its strokes, so the detailed ones are drawn as a picture the
 ;;; first time they are met.  WHICH ONES IS DECIDED FROM THE GRAPH:
 ;;; kanjidic2's stroke count is already imported, so nothing new is
-;;; curated to answer the question.
+;;; hand-picked to answer the question.
 lvars glyphuser = lp_user, glyphjournal = lp_journal;
 "glypher" -> lp_user; [] -> lp_journal;
 
@@ -1587,7 +1659,7 @@ check('and nothing is taken on trust', lp_place_credit(), 0);
 ;;; ------------------------------------------------- inferred evidence
 ;;; Reading 誕生日 says something about 日 without the student ever being
 ;;; asked about 日.  The DAG is what makes that free -- and the cap is
-;;; what keeps it honest, because the inference is sometimes false:
+;;; what keeps it in check, because the inference is sometimes false:
 ;;; 大人 is おとな and decomposes into neither 大 nor 人.
 
 ;;; Which edges carry an inference at all.  requires/2 does not
@@ -1745,7 +1817,7 @@ endif;
 
 ;;; WHAT THE RULE PROMISED, at N3 and at every rung built the same way.
 ;;; A reading question holds one form up and asks for another, so a word
-;;; needs two.  At N5 a word may honestly have one -- はい is written
+;;; needs two.  At N5 a word may properly have one -- はい is written
 ;;; はい -- but every N3 and N2 pick was chosen BY a rule that said its
 ;;; headword is kanji the student already has, so a word at those rungs
 ;;; with no kanji form is a pick that did not do what it claimed.  Four were: JMdict tags 味方, 無茶, 心地 and 日和 as
@@ -1833,6 +1905,9 @@ for i in lp_items do
     lp_question(i, lp_primary(i)) -> (sh0, , , );
     nextunless(sh0 == "none");
     if member(lp_kind(i), [skill pattern sound]) then
+    ;;; a number heard, which like a sound has no reading question and
+    ;;; is asked only where a voice has recorded it
+    elseif lp_kind(i) == "counter" and lp_count_hear_part(i) then
     elseif kana_only_word(i) then kanaonly <> [^i] -> kanaonly
     else wrong <> [^i] -> wrong
     endif;
@@ -1871,7 +1946,7 @@ check('and records when it was last checked',
 ;;; kana/5 holds the kana that stand for a mora ON THEIR OWN.  It does
 ;;; not hold っ, ゃ, ゅ, ょ, the small vowels or ー -- and
 ;;; recognise(hiragana) is measured over kana/5, so a criterion named
-;;; "recognise hiragana" has been quietly measuring "recognise the
+;;; "recognise hiragana" has in fact been measuring "recognise the
 ;;; syllabary" since the file was written.
 ;;;
 ;;; They do not belong in the table: a gojuon grid has no cell for them,
@@ -1903,6 +1978,8 @@ check_false('and neither is something that is not kana at all',
 ;;; pattern.  form(p_kore_wa_desu, hiragana, 'これは___です') -- a
 ;;; pattern's form is a TEMPLATE and not a word, and the check reported
 ;;; its underscores as unknown kana, which is how this one was found.
+check('the comma is declared, for the phrases that ask two things',
+      lp_modifier_of('、') /== false, true);
 check('the pattern placeholder is declared', lp_modifier_of('_'),
       "placeholder");
 
@@ -2094,7 +2171,7 @@ check('and it is a syllable question, not a mora one',
 ;;; with nothing in it.
 ;;;
 ;;; The IPA comes from CMUdict, so these need the content build -- which
-;;; is the honest state of the criterion too: without the import,
+;;; is the correct state of the criterion too: without the import,
 ;;; final_consonants has no material and --audit says so.
 if lp_form_of("t_mansion", "ipa") then
     lvars enm = lp_probe_material("final_consonants");
@@ -2114,7 +2191,7 @@ if lp_form_of("t_mansion", "ipa") then
     ;;; THE WRONG ANSWER WORTH NAMING.  A Japanese speaker asked how
     ;;; many syllables `slim` has will answer four, because スマート has
     ;;; four beats -- and that is not a guess, it is the katakana box
-    ;;; answered honestly.  So it is a near miss, and the tutor says
+    ;;; answered correctly.  So it is a near miss, and the tutor says
     ;;; which count they gave: a verdict that only says `no` teaches
     ;;; nothing, because they already know they got it wrong and not why.
     lvars first = lp_mora_item("final_consonants"),
@@ -2379,8 +2456,8 @@ check_false('and refuses the channel nothing can check',
 ;;;
 ;;; Thirteen since s_ts was added for `presents` against `presence`; it
 ;;; was twelve, and the number is checked rather than the shape because
-;;; a contrast that quietly stopped being counted is the failure this
-;;; guards against.
+;;; a contrast that stopped being counted without anyone noticing is the
+;;; failure this guards against.
 lvars asc = arow("en", "preschool", 'sound_contrasts');
 check('sound contrasts need audio', asc(4), "needs_audio");
 check('all thirteen are in the graph', asc(5), 13);
@@ -2388,7 +2465,7 @@ check('all thirteen are in the graph', asc(5), 13);
 ;;; coverage/2 held three English rungs closed for as long as nothing
 ;;; measured it.  With the frequency import it is arithmetic: what the
 ;;; mastered words account for, over what the corpus accounts for.
-;;; Without it, `unmeasured` is still the honest answer.
+;;; Without it, `unmeasured` is still the correct answer.
 lvars acov = arow("en", "b1", 'coverage(reading, 0.95)');
 "en" -> lp_lang;
 if lp_freq_count() > 0 then
@@ -2483,11 +2560,11 @@ check('and the level', lp_level, "preschool");
 check('the shipped graph has no violations', lp_check(), []);
 
 
-;;; Then a graph that is wrong in seven ways, so the checks above are
+;;; Then a graph that is wrong in eight ways, so the checks above are
 ;;; known not to be vacuous.  This replaces item/5, form/3 and requires/2.
 ;;;
 ;;; It proves one more thing since check(graph) got its own tables: that
-;;; those tables are built FRESH.  Three of the seven violations below
+;;; those tables are built FRESH.  Three of the eight violations below
 ;;; are now found by asking an index rather than the clause store, and
 ;;; the index for the graph this file replaces knows nothing of b_en or
 ;;; b_cycle1 -- so if check(graph) read a cache instead of building one,
@@ -2501,7 +2578,8 @@ for v in bad do
 endfor;
 check('every integrity check fires on a broken graph',
       sort(kinds),
-      [cycle item_without_form item_without_source level_not_on_ladder
+      [counter_not_an_item counter_unknown cycle item_without_form
+       item_without_source level_not_on_ladder reply_not_a_phrase
        requires_crosses_language requires_from_above requires_unknown_item]);
 
 ;;; ------------------------------------------------------- persistence
@@ -2702,7 +2780,7 @@ endrepeat;
 check('every one of them was a different item', length(aseen), an);
 
 ;;; Now there is nothing new to give, so the OLDEST open row comes back
-;;; as itself -- outstanding work is the honest answer to "what should I
+;;; as itself -- outstanding work is the answer to "what should I
 ;;; do away from the keyboard" -- and nothing is appended for it.
 lvars abefore = length(lp_assigns);
 lp_assign_pick() -> (apick, ar, aagain);
@@ -2877,7 +2955,7 @@ check('an empty string costs the whole of the other', lp_edit('', 'ab'), 2);
 
 ;;; A transposition is ONE typo.  Plain Levenshtein charges two, which put
 ;;; the commonest slip a returning student makes outside the tolerance for
-;;; any short name -- so this is load-bearing, not a nicety.
+;;; any short name -- so this is essential, not a nicety.
 check('a transposition is one edit, not two', lp_edit('bsmith', 'bsmiht'), 1);
 check('even at the start', lp_edit('ab', 'ba'), 1);
 check_true('and the tolerance for a six-letter name admits exactly one',
@@ -3129,7 +3207,7 @@ check('a student nobody is worried about is not interrupted',
 check_true('and the nudge is still unfired', lp_sit_said == false);
 
 ;;; A period with nothing in it: lp_schedule_advice asks for ten minutes
-;;; a day, which is the smallest honest thing it offers.
+;;; a day, which is the smallest thing it offers.
 lp_now_ms() - (10 * lp_day_ms) -> lp_period_start;
 check('ten minutes a day is what it asks of an empty period',
       lp_sit_goal(), 10);
@@ -3362,22 +3440,21 @@ check_true('the key reaches all four positions over four asks',
            member('1', wq_seen) and member('2', wq_seen)
            and member('3', wq_seen) and member('4', wq_seen));
 
-;;; A LOANWORD TRAP keeps the old shape, and should: there the katakana
-;;; reading is the error under test, so `outlet` against コンセント is a
-;;; real question with one right answer.
+;;; A LOANWORD TRAP keeps its two-way shape: the right meaning against
+;;; the false friend's, so `outlet` is a socket and not agreement.
 wq("t_consent", "en", 0) -> (wq_sh, wq_pr, wq_an, wq_op);
 check('a trap is still a pick', wq_sh, "pick");
 check_true('with two options, not four', length(wq_op) == 2);
-;;; Not `the key has no kana`: the explanation itself NAMES the
-;;; katakana word -- 'consent means agreement -- a コンセント is an
-;;; outlet' -- so a script test passes for the wrong reason on one
-;;; option and fails on the other.  The two options are told apart by
-;;; what they SAY.
-check_true('and the english explanation is the key',
-           issubstring('is an outlet',
-                       wq_op(strnumber(hd(wq_an)))) /== false);
-check_true('while the bare katakana reading is the distractor',
-           wq_op(if hd(wq_an) = '1' then 2 else 1 endif) = 'コンセント');
+check_true('and the socket is the key',
+           issubstring('socket', wq_op(strnumber(hd(wq_an)))) /== false);
+check('while the false friend is the distractor',
+      wq_op(if hd(wq_an) = '1' then 2 else 1 endif), 'agreement');
+;;; and for a Japanese reader, the same question in Japanese
+wq("t_consent", "ja", 0) -> (wq_sh, wq_pr, wq_an, wq_op);
+check_true('a Japanese reader is asked in Japanese',
+           issubstring('差込口', wq_op(strnumber(hd(wq_an)))) /== false);
+check('with the false friend in Japanese too',
+      wq_op(if hd(wq_an) = '1' then 2 else 1 endif), '同意');
 
 ;;; The default is the flip it has always been, so nothing that worked
 ;;; before this moves.
@@ -3415,7 +3492,7 @@ check_true('nor is one followed by another flag',
            not(lp_args_ok(['--lang' '--user' 'x'])));
 check_true('--l1 is held to the same rule',
            not(lp_args_ok(['--lang' 'en' '--l1'])));
-;;; --voicetest's item is genuinely optional, and it looks before it
+;;; --voicetest's item is optional, and it looks before it
 ;;; takes -- so it must NOT be held to the rule.
 check_true('--voicetest alone is allowed', lp_args_ok(['--voicetest']));
 check_true('and with an item too',
@@ -3786,7 +3863,7 @@ check('no option twice', length(ph_opts),
                 endfor %]));
 lp_goal_set("travel").erase;
 lp_phrase_counts() -> (ph_r, ph_h, ph_t);
-check('none known yet, of 38', [% ph_r, ph_h, ph_t %], [0 0 38]);
+check('none known yet, of 73', [% ph_r, ph_h, ph_t %], [0 0 73]);
 mark_known("t_ikura");
 lp_phrase_counts() -> (ph_r, ph_h, ph_t);
 check('one read', ph_r, 1);
@@ -3814,6 +3891,204 @@ check('every Japanese rung is described',
              unless lp_level_means(lv_l) then lv_l endunless endfor %], []);
 check('a passed axis is said with the name',
       lp_place_says([vocabulary n5 askable]), 'known up to N5');
+define all_in_situation(items, sit);
+    lvars items, sit, i;
+    for i in items do unless lp_situs(i) == sit then return(false) endunless endfor;
+    true
+enddefine;
+
+define all_practice(j);
+    lvars j, e;
+    for e in j do unless lp_jphase(e) == "practice" then return(false) endunless endfor;
+    true
+enddefine;
+
+;;; ------------------------------------- phrases by scenario, and the clock
+;;; A phrase round is the ladder's questions with the ladder taken away,
+;;; and the time attack is those with a deadline.  What is worth pinning:
+;;; the scenarios are what the files say they are, saying a phrase is the
+;;; question turned round, a clock is a limit that cannot be bought with
+;;; a right answer, and none of it touches what the ladder believes.
+"en" -> lp_lang; "a1" -> lp_level; "pq" -> lp_user; [] -> lp_journal;
+
+check_true('English has the trip scenarios',
+           member("train", lp_phrase_situations()) and member("hotel", lp_phrase_situations()));
+check('a phrase knows its scenario', lp_situs("et_platform"), "train");
+check_true('and a scenario holds only its own',
+           all_in_situation(lp_phrase_items("train"), "train"));
+check_true('while no scenario means every phrase',
+           length(lp_phrase_items(false)) > length(lp_phrase_items("train")));
+"ja" -> lp_lang;
+check_true('Japanese has them too', member("train", lp_phrase_situations()));
+"en" -> lp_lang;
+
+;;; Saying it is the same question turned round.
+lvars sh, pr, an, op, ok, secs, sit, say;
+false -> lp_phrase_say;
+lp_phrase_question("et_platform") -> (sh, pr, an, op);
+check('understanding shows the sentence', pr, 'Which platform is it?');
+check('and offers meanings', op(strnumber(hd(an))) sys_>< '', '何番線ですか');
+true -> lp_phrase_say;
+lp_phrase_question("et_platform") -> (sh, pr, an, op);
+check('saying shows the meaning', pr, '何番線ですか');
+check('and offers sentences', op(strnumber(hd(an))) sys_>< '', 'Which platform is it?');
+check('four of them', length(op), 4);
+false -> lp_phrase_say;
+
+;;; Replying: what is said to you is shown, and what you say back is
+;;; picked.  The one thing that must never happen is a second right
+;;; answer among the wrong ones.
+define no_other_reply(item) -> ok;
+    lvars item, ok = true, sh, pr, an, op, cue, r, o, n = 0, tries;
+    for tries from 1 to length(lp_cues(item)) * 4 do
+        lp_phrase_question(item) -> (sh, pr, an, op);
+        unless sh == "pick" then false -> ok; return endunless;
+        lp_reply_cue(item) -> cue;
+        unless pr = lp_any_form(cue) sys_>< '' then false -> ok; return endunless;
+        0 -> n;
+        for o in op do
+            for r in lp_replies(cue) do
+                if o = lp_any_form(r) sys_>< '' then n + 1 -> n endif;
+            endfor;
+        endfor;
+        unless n == 1 and op(strnumber(hd(an))) = lp_any_form(item) sys_>< '' then
+            false -> ok; return;
+        endunless;
+        lp_answered(item);
+    endfor;
+enddefine;
+
+"reply" -> lp_phrase_say;
+lp_phrase_question("er_cardplease") -> (sh, pr, an, op);
+check('replying shows what was said to you', pr, 'Cash or card?');
+check('and offers what to say back', op(strnumber(hd(an))) sys_>< '', 'Card, please.');
+check('among four', length(op), 4);
+check('a phrase that answers nothing cannot be asked so',
+      lp_drillable_on("et_platform", "read"), false);
+check_true('only the shop phrases that answer something are in a shop round',
+           length(lp_phrase_items("shop")) == 3
+           and member("er_nobag", lp_phrase_items("shop")));
+check('a scenario with no exchange has no reply round', lp_phrase_items("street"), []);
+check('a cue may have two answers', length(lp_replies("ec_allright")), 2);
+check('and an answer two cues', length(lp_cues("er_sick")), 2);
+lvars rp_i, rp_bad = [];
+for rp_i in lp_phrase_items(false) do
+    unless no_other_reply(rp_i) then rp_bad <> [^rp_i] -> rp_bad endunless;
+endfor;
+check('no reply question offers a second right answer, whichever cue is its turn',
+      rp_bad, []);
+
+;;; And for somebody learning Japanese: the same drill, from the pairs
+;;; in graph/ja/travel.pl, with the same rule.
+"ja" -> lp_lang;
+lp_phrase_question("tr_cardde") -> (sh, pr, an, op);
+check('a Japanese reply shows what was said', pr, 'おしはらいはげんきんですか、カードですか');
+check('and offers what to say back', op(strnumber(hd(an))) sys_>< '', 'カードでおねがいします');
+check_true('every Japanese scenario but the street has replies',
+           [% for sit in lp_phrase_situations() do
+                  if lp_phrase_items(sit) == [] then sit endif endfor %] = [street]);
+check('a phrase from the older list can be a reply', lp_cues("t_futari"), [tc_nanmei]);
+[] -> rp_bad;
+for rp_i in lp_phrase_items(false) do
+    unless no_other_reply(rp_i) then rp_bad <> [^rp_i] -> rp_bad endunless;
+endfor;
+check('no Japanese reply question offers a second right answer', rp_bad, []);
+"en" -> lp_lang;
+check_true('the task line says it is a reply',
+           issubstring('REPLY', lp_task_line("er_cardplease", "read", "pick", 'Cash or card?')));
+false -> lp_phrase_say;
+check('the count of replies does not leave the direction set',
+      {% lp_phrase_replies("shop"), lp_phrase_say %}, {3 ^false});
+lp_phrase_args('reply shop', false) -> (ok, secs, sit, say);
+check('reply is a way to ask', {% ok, sit, say %}, {^true shop reply});
+
+;;; Arguments, in any order; and a word that is none of them is refused.
+lp_phrase_args('5 train', true) -> (ok, secs, sit, say);
+check('seconds and a scenario', {% ok, secs, sit %}, {^true 5 train});
+check('English learners are asked to say it by default', say, true);
+lp_phrase_args('train understand 4', true) -> (ok, secs, sit, say);
+check('in any order', {% ok, secs, sit, say %}, {^true 4 train ^false});
+lp_phrase_args('', true) -> (ok, secs, sit, say);
+check('the default clock', secs, 8);
+lp_phrase_args('tran', true) -> (ok, secs, sit, say);
+check('a misspelt scenario is refused, not widened to all', ok, false);
+lp_phrase_args('1', true) -> (ok, secs, sit, say);
+check('a clock of one second is refused', ok, false);
+lp_phrase_args('Train SAY', true) -> (ok, secs, sit, say);
+check('capitals are accepted', {% ok, sit, say %}, {^true train ^true});
+lp_phrase_args('train', false) -> (ok, secs, sit, say);
+check('an untimed round has no clock', secs, false);
+
+5000 -> lp_limit_ms;
+check('the clock line shows whole seconds and a bar',
+      lp_clock_text(3200), '  4 s  ####.');
+check('and an empty bar at zero', lp_clock_text(0), '  0 s  .....');
+false -> lp_limit_ms;
+
+;;; THE CLOCK.  The keyboard is stood in for, slowly.
+lvars realread3 = lp_readline, typed_ans = false, slow_ms = 0, ph_before;
+procedure() -> l; lvars l;
+    if slow_ms > 0 then syssleep(slow_ms div 10) endif;
+    typed_ans -> l;
+endprocedure -> lp_readline;
+lvars it = "et_platform", rs, rp, ra, ro, bel0 = lp_bel("et_platform", "read");
+
+;;; The position of the key turns over with the ask count, so the answer
+;;; is asked for again before each question and not remembered.
+define right_now(item); lvars item, a; lp_question(item, "read") -> (, , a, ); hd(a) enddefine;
+"practice" -> lp_phase;     ;;; as the round puts it
+
+right_now(it) -> typed_ans; 0 -> slow_ms; 4000 -> lp_limit_ms;
+length(lp_journal) -> ph_before;
+lp_drill(it, "read").erase;
+check('a right answer inside the limit is right', lp_last_outcome, "right");
+
+right_now(it) -> typed_ans; 300 -> slow_ms; 100 -> lp_limit_ms;
+lp_drill(it, "read").erase;
+check('a RIGHT answer after the deadline is late', lp_last_outcome, "late");
+check('and costs the whole limit and no less', lp_last_ms, 100);
+check('and is journalled as wrong, not as a skip', hd(lp_journal)(4), "wrong");
+check('with the limit as its time, so it cannot look fast', hd(lp_journal)(5), 100);
+
+false -> lp_limit_ms; 0 -> slow_ms;
+right_now(it) -> typed_ans;
+lp_drill(it, "read").erase;
+check('with no clock the same answer is right', lp_last_outcome, "right");
+'' -> typed_ans;
+lp_drill(it, "read").erase;
+check('and enter is still "I do not know"', lp_last_outcome, "skip");
+realread3 -> lp_readline;
+"learn" -> lp_phase;
+
+;;; Nothing in a round is the ladder's business.
+lvars pj3;
+check('practice answers do not move the belief', lp_bel("et_platform", "read"), bel0);
+check_true('every answer so far was journalled as practice',
+           all_practice(lp_journal));
+check('and a phrase is not in the review ladder',
+      lp_reviews(lp_bkey(lp_user, "et_platform", "read")), false);
+
+;;; A whole round, every answer wrong.
+procedure() -> l; lvars l; 'x' -> l; endprocedure -> lp_readline;
+length(lp_journal) -> pj3;
+lp_phrase_round(false, "train", false);
+check('a round asks its scenario, all of it', length(lp_journal) - pj3,
+      length(lp_phrase_items("train")));
+check_true('and the clock and direction are put back', not(lp_limit_ms) and not(lp_phrase_say));
+check('as practice, with the phase put back', lp_phase, "learn");
+lp_record_phase("practice", "et_platform", "read", 1, "right", 900);
+lvars picked = lp_phrase_pick(lp_phrase_items("train"), 100);
+check('every phrase is offered', length(picked), length(lp_phrase_items("train")));
+check('and what was got right comes last, after what was missed',
+      last(picked), "et_platform");
+;;; A round cut short by the end of the input still stops cleanly.
+procedure() -> l; lvars l; termin -> l; endprocedure -> lp_readline;
+length(lp_journal) -> pj3;
+lp_phrase_round(5, "train", true);
+check('end of input ends the round and records nothing', length(lp_journal), pj3);
+realread3 -> lp_readline;
+
+"student" -> lp_user;
 g_lang -> lp_lang; g_level -> lp_level; g_user -> lp_user; g_journal -> lp_journal;
 
 sysobey('rm -rf ' <> tmpdir);

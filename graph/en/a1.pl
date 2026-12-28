@@ -679,7 +679,7 @@ a1(e_which,       'which',       'asking which of them',              'どちら
 % WHY THESE AND NOT MORE NOUNS.  Every one of the 519 words above is a
 % content word, and not one of the fifty most frequent words in English
 % was in the graph.  That is not because the list is short; it is because
-% a curated list of useful words is made of exactly what a frequency list
+% a hand-picked list of useful words is made of exactly what a frequency list
 % puts in the long tail.  The 519 answer for 13.57% of en_50k.txt.  These
 % 27 are worth roughly twice that again on their own, which is the whole
 % of why `coverage(reading, 0.95)` at B1 was unreachable through content
@@ -724,7 +724,7 @@ requires(e_your, e_you).
 % the error class they are.  The gloss is deliberately ONE sense, the
 % commonest, and not a list.
 %
-% The honest objection, stated rather than hidden: a preposition with one
+% The objection, stated rather than hidden: a preposition with one
 % gloss is a half-truth, and the missing half is where learners actually
 % fail -- `in` the morning but `on` Monday, and nothing in のなかに
 % predicts that.  The position taken is that the one-sense gloss is still
@@ -781,7 +781,7 @@ a1(e_a,   'a',   'one of them, not a particular one',
 % `it` is the thing already mentioned, AND the subject English requires
 % where Japanese simply has none -- *it* is raining, 雨が降る.  Splitting
 % the dummy use into its own pattern was the alternative; one item with
-% an honest gloss was chosen, and the second half of that gloss is the
+% an accurate gloss was chosen, and the second half of that gloss is the
 % teachable part, because a dropped subject is among the commonest
 % Japanese-speaker errors in English.
 a1(e_it,  'it',  'the thing already mentioned, or the subject English needs when there is none',

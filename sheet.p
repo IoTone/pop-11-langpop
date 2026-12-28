@@ -113,6 +113,16 @@ lconstant VOWELS = [a i u e o];
 vars sheet_out = false, sheet_style = "hiragana", sheet_user = false,
      sheet_lang = "ja";
 
+;;; Printed on every sheet and on the back of the zine.  A page that
+;;; leaves the screen leaves the site's footer behind, so it carries the
+;;; notice itself.
+lconstant SHEET_COPYRIGHT = 'Copyright © 2026 IoTone, Inc.';
+
+;;; True when the pages are drawn for someone else, by server.p.  The
+;;; line about where a page was made says "this machine" for the
+;;; terminal, which is true there and not on a server.
+vars sheet_served = false;
+
 ;;; ------------------------------------------------------------ escaping
 ;;; The same five characters card.p escapes, and for the same reason: a
 ;;; gloss is human-written and a provenance term is printed by
@@ -168,7 +178,11 @@ define sheet_foot(note) -> out;
     ;;; Wrapped.  A footer is one line until somebody writes a long one,
     ;;; and then it is one line that runs off the right-hand edge --
     ;;; which it did, the moment the modifier strip needed explaining.
-    for l in zine_wrap(note, 118) do
+    ;;; 92 columns and not the full 118, so the first line stops short
+    ;;; of the copyright at its right-hand end.
+    out <> sheet_text(PAGE_W - PAGE_M, y, 28, '#8a8275', 'end',
+                      SHEET_COPYRIGHT) -> out;
+    for l in zine_wrap(note, 92) do
         out <> sheet_text(PAGE_M, y, 28, '#8a8275', 'start', l) -> out;
         y + 38 -> y;
     endfor;
@@ -506,7 +520,11 @@ define sheet_day_svg(display, rows, plan) -> svg;
     endif;
 
     svg <> sheet_foot('+ right   ~ near miss   ? did not know   x wrong.  '
-                      <> 'Drawn from your own answers, on this machine.') -> svg;
+                      <> if sheet_served then
+                             'Drawn from your own answers.'
+                         else
+                             'Drawn from your own answers, on this machine.'
+                         endif) -> svg;
 enddefine;
 
 
@@ -615,29 +633,6 @@ lconstant
 ;;; a LATIN term, because that is a word rather than a glyph and the two
 ;;; would collide -- which is what zine_plan_page's own comment argued
 ;;; for, and it was right about the case it was looking at.
-;;; The glyph's size, and where its hint goes: (size, x, y) relative to
-;;; the row's own left edge and baseline.  One place, because the plan
-;;; page and the what-to-do-again page lay out the same row and had
-;;; already drifted apart by 110 units of indent.
-define zine_glyph_box(g, x0, y) -> (size, hx, hy);
-    lvars g, x0, y, size, hx, hy;
-    if sheet_ideographic(g) then Z_KANJI else Z_GLYPH endif -> size;
-    if sheet_cjk(g) then
-        (x0 + intof(sheet_em(g) * size) + Z_BESIDE, y) -> (hx, hy);
-    else
-        (x0, y + 62) -> (hx, hy);
-    endif;
-enddefine;
-
-;;; How much hint fits beside it, in characters.  0.52 em is about right
-;;; for a mixed romaji-and-English gloss at this size; the hint is
-;;; truncated with an ellipsis either way, so a character out is a
-;;; character shorter and not a layout fault.
-define zine_hint_cols(hx) -> cols;
-    lvars hx, cols = intof((PW - ZPAD - hx) / (Z_TINY * 0.52));
-    if cols < 10 then 10 -> cols endif;
-enddefine;
-
 ;;; ------------------------------------------- the booklet's own words
 ;;; A study booklet has to be readable by the person studying, and the
 ;;; one language they cannot be assumed to read is the one they are
@@ -680,6 +675,18 @@ lconstant ZINE_WORDS = [
                 'いまは、これ以上ありません。まえの項目を覚えると開きます。'}
     {noplace    'Nothing placed yet. Run :place and this page will say where each part of the language stands on its own.'
                 'まだ判定していません。:place を実行すると、分野ごとの実力がここに出ます。'}
+    ;;; for the goal of work: shown, never asked
+    {cards      'Exchanging cards'     '名刺交換'}
+    {card1      '1. Stand, and use both hands to give your card and to take theirs.'
+                '1. 立って、両手で渡し、両手で受け取ります。'}
+    {card2      '2. Turn your card so that they can read it.'
+                '2. 相手が読める向きにして渡します。'}
+    {card3      '3. Read their card before you put it down.'
+                '3. 受け取った名刺は、置く前に読みます。'}
+    {card4      '4. In a meeting, leave it on the table in front of you.'
+                '4. 打ち合わせ中は、自分の前の机に置いておきます。'}
+    {card5      '5. Do not write on it or fold it while they are there.'
+                '5. 相手の前で書きこんだり、折ったりしません。'}
     {fold       'Fold it'              'おりかた'}
     {howto      'Print one sided. Fold in half the short way, three times, then open it out. Fold in half the long way and cut the dashed line. Open, fold the long way again, push the ends together until the cut opens, and flatten it into a booklet.'
                 '片面印刷。みじかい辺で半分に三回おって、ひらきます。ながい辺で半分におり、点線を切ります。ひらいて、もう一度ながい辺でおり、両はしを押して切れ目をひらき、平らにして本にします。'}
@@ -688,6 +695,10 @@ lconstant ZINE_WORDS = [
     {legend2    '? did not know · x wrong' '? わからない · x 間違い'}
     {privacy    'Drawn from your own answers, on this machine. Nothing here was downloaded and nothing was sent anywhere.'
                 'あなたの答えから、このパソコンの中だけで作りました。ダウンロードも送信もしていません。'}
+    ;;; The same line when the server draws the booklet: the answers are
+    ;;; on the server, so "on this machine" would be wrong.
+    {served     'Drawn from your own answers, kept with your account. Nothing in it came from anywhere else.'
+                'あなたのアカウントにある答えから作りました。ほかから取ってきたものはありません。'}
     {cut        'cut along here'       'ここを切る'}
 ];
 
@@ -770,9 +781,17 @@ define zine_guides() -> out;
 enddefine;
 
 ;;; ------------------------------------------------- panel furniture
+vars procedure zine_fit;
+
+;;; Fitted, as the cover line is: "Worth another look" at 20pt is the
+;;; panel's whole width, and a longer translation would cross the fold.
 define zine_title(s, sub) -> out;
     lvars s, sub, out;
-    sheet_text(ZPAD, 250, Z_TITLE, '#1b1a17', 'start', s)
+    ;;; 85% of the width: zine_width's half-em Latin letter is an
+    ;;; average for lower case, and a title's W and capitals run over it.
+    ;;; At the full width "Worth another look" still touched the fold.
+    sheet_text(ZPAD, 250, zine_fit(s, ((PW - 2 * ZPAD) * 85) div 100, Z_TITLE),
+               '#1b1a17', 'start', s)
     <> sprintf('    <line x1="%p" y1="310" x2="%p" y2="310" '
                <> 'stroke="#d9d5cc" stroke-width="3"/>\n',
                [% ZPAD, PW - ZPAD %]) -> out;
@@ -883,6 +902,63 @@ define zine_fit(s, avail, cap) -> size;
     while size > 8 and zine_width(s, size) > avail do
         size - 2 -> size;
     endwhile;
+enddefine;
+
+;;; The glyph's size, and where its hint goes, for a row starting at x0
+;;; on baseline y.  One place, because the plan page and the
+;;; what-to-do-again page lay out the same row and had already drifted
+;;; apart by 110 units of indent.
+;;;
+;;; MEASURED AGAINST THE PANEL, because a term is not always a glyph.  A
+;;; phrase -- りょこうのもくてきはなんですか, fifteen kana -- was set at
+;;; the size chosen for ONE kana, ran 2000 units across a 1485 panel and
+;;; through the fold, and put its hint in the middle of page 8.  So the
+;;; size is a cap: the term shrinks until it fits, down to Z_SMALL, and
+;;; past that it is cut with an ellipsis rather than let out.
+;;;
+;;; A CJK hint goes beside only if there is room for a readable one;
+;;; otherwise it goes under, and the term is capped at Z_GLYPH, the size
+;;; the under-hint arrangement was measured at.  Returns the term as it
+;;; will be drawn, which is the input unless it had to be cut.
+lconstant ZINE_HINT_MIN = 220;          ;;; about ten characters of hint
+
+define zine_clip(s, avail, size) -> s;
+    lvars s, avail, size, cps;
+    returnif(zine_width(s, size) <= avail);
+    [% utf8_explode(s) %] -> cps;
+    while cps /== [] and zine_width(consutf8(#| explode(cps) |#) <> '…', size)
+                         > avail do
+        allbutlast(1, cps) -> cps;
+    endwhile;
+    consutf8(#| explode(cps) |#) <> '…' -> s;
+enddefine;
+
+define zine_glyph_box(g, x0, y) -> (g, size, hx, hy);
+    lvars g, x0, y, size, hx, hy, room = PW - ZPAD - x0;
+    zine_fit(g, room, if sheet_ideographic(g) then Z_KANJI
+                      else Z_GLYPH endif) -> size;
+    if size < Z_SMALL then
+        Z_SMALL -> size;
+        zine_clip(g, room, size) -> g;
+    endif;
+    if sheet_cjk(g) then
+        x0 + intof(sheet_em(g) * size) + Z_BESIDE -> hx;
+        if PW - ZPAD - hx >= ZINE_HINT_MIN then
+            y -> hy;
+            return;
+        endif;
+        min(size, Z_GLYPH) -> size;
+    endif;
+    (x0, y + 62) -> (hx, hy);
+enddefine;
+
+;;; How much hint fits from hx to the panel's edge, in characters.  0.52
+;;; em is about right for a mixed romaji-and-English gloss at this size;
+;;; the hint is truncated with an ellipsis either way, so a character out
+;;; is a character shorter and not a layout fault.
+define zine_hint_cols(hx) -> cols;
+    lvars hx, cols = intof((PW - ZPAD - hx) / (Z_TINY * 0.52));
+    if cols < 10 then 10 -> cols endif;
 enddefine;
 
 ;;; ---------------------------------------------------- the pages
@@ -1014,12 +1090,15 @@ define zine_doing() -> out;
         ;;; Stop when the page is full rather than when a count says so:
         ;;; a criterion's text wraps to one line or to three, and a fixed
         ;;; row limit would either overflow or waste half the panel.
-        quitif(y > PH - 420);
+        ;;; Measured by where the row ENDS: checked where it started, the
+        ;;; last row ran four lines on and printed under the "ready" line
+        ;;; below it.
+        zine_status_text(r) -> txt;
+        zine_wrap(txt, 32) -> wrapped;
+        quitif(y + 80 + 65 * (length(wrapped) - 1) > PH - 280 - Z_BODY - 40);
         n + 1 -> n;
         out <> sheet_text(ZPAD, y, Z_BODY, '#1b1a17', 'start', r(1)) -> out;
         y + 80 -> y;
-        zine_status_text(r) -> txt;
-        zine_wrap(txt, 32) -> wrapped;
         out <> zine_para(y, Z_SMALL, '#6b6457', txt, 32) -> out;
         y + 65 * length(wrapped) + 40 -> y;
     endfor;
@@ -1066,50 +1145,81 @@ define zine_hint(i, cols) -> h;
     endif;
 enddefine;
 
-define zine_plan_page(items, skip, page, title) -> out;
-    lvars items, skip, page, title, i, out, y = 520, n = 0, g, rd,
-          size, hx, hy;
+define zine_term(i) -> (g, hinted);
+    lvars i, g = lp_any_form(i), hinted = true;
+    ;;; An item with no written form -- a rule, such as mora_sokuon -- has
+    ;;; only its name to show, and the name is the engine's, not the
+    ;;; reader's.  Its gloss says what it is, so the gloss is the term and
+    ;;; there is no hint under it to repeat it.
+    if g == i then
+        lp_gloss_of(i, lp_learner_lang()) or lp_gloss_of(i, lp_ilang(i))
+            or i -> g;
+        false -> hinted;
+    endif;
+    g sys_>< '' -> g;
+enddefine;
+
+;;; The lowest baseline a row may start on: its hint, 62 under, has to
+;;; clear the page number.
+lconstant ZINE_LAST_ROW = PH - 150 - 62;
+
+;;; One row of a plan page or of page 7: the term at x0, its hint beside
+;;; or under it.  Returns the next row's baseline.  A CJK term whose hint
+;;; had to go under takes a taller row, because a 24pt kanji on the row
+;;; after reaches 150 above its baseline and would print over that hint.
+define zine_row(i, x0, y, ink, hink) -> (out, next);
+    lvars i, x0, y, ink, hink, out, next, g, hinted, size, hx, hy, rd;
+    zine_term(i) -> (g, hinted);
+    if hinted then
+        zine_glyph_box(g, x0, y) -> (g, size, hx, hy);
+        zine_hint(i, zine_hint_cols(hx)) -> rd;
+    else
+        zine_fit(g, PW - ZPAD - x0, Z_BODY) -> size;
+        if size < Z_SMALL then
+            Z_SMALL -> size;
+            zine_clip(g, PW - ZPAD - x0, size) -> g;
+        endif;
+        false -> rd; (x0, y) -> (hx, hy);
+    endif;
+    sheet_text(x0, y, size, ink, 'start', g) -> out;
+    if rd then
+        out <> sheet_text(hx, hy, Z_TINY, hink, 'start', rd) -> out;
+    endif;
+    y + (if hy /== y and sheet_cjk(g) then 230 else 185 endif) -> next;
+enddefine;
+
+;;; Returns how far down the list it got, so the next page starts there:
+;;; a page holds as many rows as fit, which is not always the same
+;;; number.
+define zine_plan_page(items, skip, page, title) -> (out, used);
+    lvars items, skip, page, title, i, out, y = 520, n = 0, row,
+          used = skip;
     zine_title(title, false) -> out;
     for i in items do
         n + 1 -> n;
         nextif(n <= skip);
-        quitif(n > skip + 8);
-        lp_any_form(i) -> g;
-        g sys_>< '' -> g;
-        ;;; An ideograph gets 24pt and its hint beside it; anything else
-        ;;; keeps 18pt with the hint under.  zine_glyph_box decides, and
-        ;;; the hint is measured against the room that leaves.
-        zine_glyph_box(g, ZPAD, y) -> (size, hx, hy);
-        zine_hint(i, if hy == y then zine_hint_cols(hx) else 34 endif) -> rd;
-        out <> sheet_text(ZPAD, y, size, '#1b1a17', 'start', g) -> out;
-        if rd then
-            out <> sheet_text(hx, hy, Z_TINY, '#6b6457', 'start', rd) -> out;
-        endif;
-        y + 185 -> y;
+        quitif(y > ZINE_LAST_ROW);
+        zine_row(i, ZPAD, y, '#1b1a17', '#6b6457') -> (row, y);
+        out <> row -> out;
+        n -> used;
     endfor;
-    if n <= skip then
+    if used == skip then
         out <> zine_para(y, Z_BODY, '#6b6457', zine_say("nomore"), 26) -> out;
     endif;
     out <> zine_num(page) -> out;
 enddefine;
 
 define zine_again(rows) -> out;
-    lvars rows, r, out, y = 520, n = 0, g, rd, size, hx, hy;
+    lvars rows, r, out, y = 520, n = 0, row;
     zine_title(zine_say("again"), false) -> out;
     for r in rows do
         nextif(r(2) == "right");
-        n + 1 -> n; quitif(n > 9);
-        lp_any_form(r(1)) -> g;
-        g sys_>< '' -> g;
-        zine_glyph_box(g, ZPAD + 110, y) -> (size, hx, hy);
-        zine_hint(r(1), if hy == y then zine_hint_cols(hx) else 30 endif) -> rd;
+        quitif(y > ZINE_LAST_ROW);
+        n + 1 -> n;
         out <> sheet_text(ZPAD, y, Z_BODY, '#8a8275', 'start',
-                          sheet_mark(r(2)))
-            <> sheet_text(ZPAD + 110, y, size, '#2f4a7a', 'start', g) -> out;
-        if rd then
-            out <> sheet_text(hx, hy, Z_TINY, '#8a8275', 'start', rd) -> out;
-        endif;
-        y + 185 -> y;
+                          sheet_mark(r(2))) -> out;
+        zine_row(r(1), ZPAD + 110, y, '#2f4a7a', '#8a8275') -> (row, y);
+        out <> row -> out;
     endfor;
     if n == 0 then
         out <> zine_para(y, Z_BODY, '#6b6457', zine_say("nomiss"), 26) -> out;
@@ -1142,6 +1252,26 @@ define zine_ladder() -> out;
         <> zine_num(6) -> out;
 enddefine;
 
+;;; Page 6 for somebody learning for work: how cards are exchanged, in
+;;; place of the ladder, which Progress shows as well.  Only once the
+;;; card phrases have been passed (graph/ja/business.pl), as the note was
+;;; reviewed with them.
+define zine_cards() -> out;
+    lvars out, k, y = 460;
+    zine_title(zine_say("cards"), false) -> out;
+    for k in [card1 card2 card3 card4 card5] do
+        out <> zine_para(y, Z_SMALL, '#1b1a17', zine_say(k), 32) -> out;
+        y + 65 * length(zine_wrap(zine_say(k), 32)) + 60 -> y;
+    endfor;
+    out <> zine_num(6) -> out;
+enddefine;
+
+define zine_page_6() -> out;
+    lvars out;
+    if lp_goal() == "business" and member("cards", lp_phrase_situations())
+    then zine_cards() else zine_ladder() endif -> out;
+enddefine;
+
 define zine_back() -> out;
     lvars out, y;
     zine_title(zine_say("fold"), false) -> out;
@@ -1157,14 +1287,20 @@ define zine_back() -> out;
         <> sheet_text(ZPAD, y + 165, Z_SMALL, '#6b6457', 'start',
                       zine_say("legend2"))
         -> out;
-    out <> zine_para(1620, Z_TINY, '#8a8275', zine_say("privacy"), 38)
+    out <> zine_para(1620, Z_TINY, '#8a8275',
+                     zine_say(if sheet_served then "served"
+                              else "privacy" endif), 38)
         <> sheet_text(ZPAD, PH - 150, Z_TINY, '#b9b2a4', 'start', 'langpop')
+        <> sheet_text(PW - ZPAD, PH - 150, Z_TINY, '#b9b2a4', 'end',
+                      SHEET_COPYRIGHT)
         <> zine_num(8) -> out;
 enddefine;
 
 ;;; ------------------------------------------------------- the sheet
 define zine_svg(display) -> svg;
-    lvars display, svg, plan = lp_plan(), rows = sheet_today(0);
+    lvars display, svg, plan = lp_plan(), rows = sheet_today(0), p4, used;
+    ;;; page 5 carries on from wherever page 4 stopped
+    zine_plan_page(plan, 0, 4, zine_say("next")) -> (p4, used);
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     <> sprintf('<svg xmlns="http://www.w3.org/2000/svg" '
                <> 'width="297mm" height="210mm" viewBox="0 0 %p %p" '
@@ -1176,9 +1312,9 @@ define zine_svg(display) -> svg;
     <> zine_place(1, zine_cover(display))
     <> zine_place(2, zine_where())
     <> zine_place(3, zine_doing())
-    <> zine_place(4, zine_plan_page(plan, 0, 4, zine_say("next")))
-    <> zine_place(5, zine_plan_page(plan, 9, 5, zine_say("then")))
-    <> zine_place(6, zine_ladder())
+    <> zine_place(4, p4)
+    <> zine_place(5, zine_plan_page(plan, used, 5, zine_say("then")).erase)
+    <> zine_place(6, zine_page_6())
     <> zine_place(7, zine_again(rows))
     <> zine_place(8, zine_back())
     <> '  </g>\n</svg>\n' -> svg;

@@ -151,7 +151,7 @@ direction. A skill with a generated probe is one item that can be asked
 about fifty words, so counting it as one item called the criterion thin
 when it was not. The audit counts **askable questions** now. The reverse is
 what matters more: when the material for a skill runs to a single word, the
-criterion genuinely is thin, and nothing else would have said so —
+criterion is thin, and nothing else would have said so —
 `skill(mora_sokuon)` had exactly one pre-school word with a small っ in it.
 
 That number named the curation precisely:
@@ -269,7 +269,7 @@ measured criterion where not one item is askable on any verifiable channel.
 The last of those was added for `sound_contrasts` at English pre-school,
 which had been reading 0% over 0 reviews for ever.
 
-### The honest `ok`
+### Why `ok` was correct
 
 `sound_contrasts` reporting `ok` with four of its twelve contrasts silent
 looks like a false claim, and the columns made it worse: `12  29` reads as
@@ -557,7 +557,7 @@ import: the engine does not load that file -- add it to
 GRAPH_GENERATED in langpop.p, or pass --out
 ```
 
-And one card quietly changed when the traps gained pronunciations: the
+And one card changed, unnoticed, when the traps gained pronunciations: the
 English term order put `ipa` before `katakana`, so every trap card swapped
 マンション for `/mˈænʃən/` and stopped showing the thing the item exists to
 contrast. A katakana form on an English item *means* the word is a loanword
@@ -587,7 +587,7 @@ an A1 content list cannot reach by construction. And the Japanese list
 showed the tokeniser splitting verbs from their endings — 話す as 話, 分かる
 as 分か — so the report was listing the stem of every verb already taught as
 a gap. Measured: 3.90% of the corpus credited, 5.16% held by a stem and
-wrongly called missing, 9.06% genuinely absent. 知, 話, 分か, 聞, 持, 会 and
+wrongly called missing, 9.06% absent. 知, 話, 分か, 聞, 持, 会 and
 入 were at the top of the queue, and a curator working it would have picked
 seven words already in the pick list, all of which the importer would have
 refused as taken.
@@ -636,7 +636,7 @@ vanishes and every one of them starts locking everything built on it. The
 defect that had been fixed months earlier came back in through the door
 output had opened.
 
-The first fix was wrong in an instructive way. Making the exemption *"can
+The first fix confused drilling with checking. Making the exemption *"can
 this item be drilled?"* is true of a contrast and also true of
 `hiragana_all` — an aggregate with no probe whose belief rises by inference
 from the 46 kana it requires. Undrillable is not uncheckable. The result was
@@ -883,7 +883,7 @@ free once a voice exists. The hearing half is documented and not built.
 
 The rung asked for 500 and held 100.
 
-**The corpus decided nothing.** All 419 new words were curated, then
+**The corpus decided nothing.** All 419 new words were chosen by hand, then
 *attested*: every one appears in the frequency list and in CMUdict, which
 mechanically catches a spelling that is archaic, mistyped or invented. All
 519 resolved to a pronunciation on the first run. Median rank 983, worst
@@ -991,12 +991,12 @@ free marks measures less than it did before. They stay in the graph
 because a beginner's vocabulary without はい and すみません is a worse
 vocabulary, and the audit reports `have` and `askable` separately so the
 gap is visible — the same shape as the four sound contrasts with no pair.
-The honest probe for one of them is a question about *meaning*, and a
+The right probe for one of them is a question about *meaning*, and a
 meaning question needs a distractor the graph does not yet choose.
 
-The shortfall was then made up with twenty-three words that are honestly
-askable, which is the right way round: the criterion pulled the curation
-rather than the curation bending the criterion.
+The shortfall was then made up with twenty-three askable words, which is
+the right way round: the criterion pulled the curation rather than the
+curation bending the criterion.
 
 The invariant that caught all this is the one written for the
 251-unprobeable-item bug — *every item that cannot be typed is a skill, a
@@ -1145,8 +1145,7 @@ missing generated file deliberately, so an unimported tree loads — and the
 item count did not move either, because the English *items* are in the
 tracked `graph/en/a1.pl` and those three files carry sounds and attestation.
 `--check` reported the same 1,635 items and no violations. What actually
-changed was 28 checks in the main suite quietly not running, 614 down to
-586.
+changed was 28 checks in the main suite not running, 614 down to 586.
 
 Two things made that hard to see. The confirmation I ran was
 `ls graph/ja/generated/*.pl graph/en/generated/*.pl | wc -l`, which printed
@@ -1319,7 +1318,7 @@ catch it.
 ### Three things the import broke, and none of them the import
 
 The suites were green before the tranche and three of them failed after it.
-Every one was a test or a default that had quietly depended on how much
+Every one was a test or a default that had depended on how much
 content the graph held.
 
 **`--check` went from seconds to 288 of them.** `violation(cycle(I))`
@@ -1404,11 +1403,11 @@ it enriches items the graph already holds, so all it can say is which
 item upstream does not know, and what it passes is the bare id. It reads
 `UNRESOLVED e_toothache: no entry upstream` now.
 
-Worth noting what kind of bug this is. Nothing was wrong with the import
-— the right 548 entries were written and verified back out of the graph
-— and nothing downstream was affected. What was broken was the one line
-a person has to read in order to act, which is the part of a tool that
-has no test unless someone writes one. There is one now.
+Nothing was wrong with the import — the right 548 entries were written
+and verified back out of the graph — and nothing downstream was
+affected. What was broken was the one line a person has to read in order
+to act, which is the part of a tool that has no test unless someone
+writes one. There is one now.
 
 ### The Japanese frequency list cannot attest a word, and it cannot measure coverage
 
@@ -1423,14 +1422,15 @@ the English file holds 50,000 over 725 million. And it is missing 私, 僕,
 君, 俺 and 誰 — the commonest first and second person pronouns and the
 word for *who* — **in every spelling, kanji and kana alike**, while
 holding 、, 。, あなた, お前 and 彼女. A list that has あなた and not 私
-has been filtered somewhere, and the file is the genuine upstream one, so
+has been filtered somewhere, and the file is the one upstream publishes, so
 this is not a download that went wrong.
 
 Two consequences, and both are about not claiming things:
 
-- **The N5 words in this tranche are curated and not corpus-attested**,
-  and the pick file says so. The English list's provenance story does not
-  transfer, and pretending it did would be worse than having no check.
+- **The N5 words in this tranche are chosen by hand and not
+  corpus-attested**, and the pick file says so. The English list's
+  provenance story does not transfer, and pretending it did would be worse
+  than having no check.
 - **Any Japanese coverage figure derived from this file is unsound**,
   including the 14.6% in the tranche doc and the 35.05% a gap run prints
   today. The `ja` `coverage(reading)` criterion the owner deferred should
@@ -1709,7 +1709,7 @@ the globals. Beliefs were never at risk — the belief key includes the student
 
 The protocol gives the server the stopwatch on purpose: `langpop/next`
 starts it, `langpop/answer` stops it, and the reply says `latency_source:
-"server"` so a client cannot quietly become the authority on how fast a
+"server"` so a client cannot become the authority on how fast a
 student answered. Every pre-school exit criterion has a millisecond budget,
 and a budget measured by the thing being measured is not a budget.
 
@@ -1866,9 +1866,9 @@ N3 is the rung inserted in 2010 with no old level of its own, and
 `provenance(exit(ja, n3, kanji(_, _), _, _), estimate(community))` has said so
 since the ladder was written. 650 cumulative minus the 284 already taught
 leaves 366 of old level 2's 739 characters to be chosen, and no upstream field
-chooses them. The argument is in [docs/langpop-n3-kanji.md](docs/langpop-n3-kanji.md);
-the short version is that the two available rules disagree about 118
-characters, and the disagreement has a shape:
+chooses them. The argument is in [docs/langpop-n3-kanji.md](docs/langpop-n3-kanji.md).
+The two available rules disagree about 118 characters, and the
+disagreement has a shape:
 
 | | |
 | --- | --- |
@@ -1876,7 +1876,7 @@ characters, and the disagreement has a shape:
 | by frequency alone | 党 劇 券 貿 販 警 蔵 脳 療 禁 歳 殺 権 批 論 識 賞 … |
 
 `<freq>` is a *newspaper* rank. Its top of old level 2 reads 政議連対部党内相定選,
-which is honestly what a Japanese newspaper uses most and is not what a
+which is what a Japanese newspaper uses most and is not what a
 learner at the bridge level meets. `<grade>` is the year of Japanese school
 in which a character is taught — a published curriculum, written by people
 answering the same question about the same characters with better standing
@@ -1980,7 +1980,7 @@ this project prefers to its own opinion. So the first pool was ordered by
 them, and its opening three hundred words were 議員, 当局, 外相, 安保,
 地検, 議席, 税制, 支局, 書記, 五輪, 日米, 連立, 比例, 定数.
 
-That is Diet reporting. Every word in it is genuinely common and the ranking
+That is Diet reporting. Every word in it is common and the ranking
 is not wrong about anything; it is answering a question nobody asked. The
 words a bridge-level learner needs -- 友人, 父親, 母親, 理解, 人生, 夕食 --
 were reaching the list only where the *other* corpus happened to rescue
@@ -2010,7 +2010,7 @@ so.
 ElementTree **expands the DTD entities**. `<pos>&v1;</pos>` arrives as the
 text `Ichidan verb`, `&uk;` as `usually written using kana alone`, and every
 test against the short form compares a long string to a two-letter one and
-quietly says no. The pool looked plausible the whole time -- 10,149
+says no without an error. The pool looked plausible the whole time -- 10,149
 candidates, correctly ranked -- because the filters that *did* work were
 doing the visible work, and the ones that did not were only supposed to
 remove things.
@@ -2040,7 +2040,7 @@ teach. The verb is.
 The first version of the rule was: reject the headword if any verb or
 adjective's headword begins with it. It threw out 人間, 女性, 理解 and
 several hundred others, because 人間らしい begins with 人間, 女性らしい with
-女性, and 理解しがたい with 理解. The rule had quietly become *reject any
+女性, and 理解しがたい with 理解. The rule had in effect become *reject any
 noun some adjective is built on*, which is most nouns.
 
 What makes 出来 a stem of 出来る and 人間 not a stem of 人間らしい is the
@@ -2051,7 +2051,7 @@ adjective can end in, and the reading has to extend by the same characters.
 ending -- 教え, 始まり, 動き, 読み -- and those were thrown out by hand, one
 line each, with the verb named in the reason.
 
-#### The graph's own inventory is the only honest one
+#### The graph's own inventory is the only correct one
 
 The pool excludes any word the graph already teaches, because minting a
 second id for a word a student has beliefs about splits those beliefs in
@@ -2223,7 +2223,7 @@ Not ranks it low — refuses it. 判断, 批判, 段階 and 背景 are **absent*
 the 34,504-form subtitle list, while 捜査 is at rank 109 with 4,939
 occurrences. The list is an excellent record of what people say out loud,
 and those four are words people write. N2 is the rung at which a learner
-reads editorials, so the gate that made N3 honest would have thrown out
+reads editorials, so the gate that worked for N3 would have thrown out
 judgment and criticism and kept murder and weapon.
 
 So the newspaper orders this rung and the dialogue count is the tiebreak,
@@ -2325,7 +2325,7 @@ picks out of the 3,846 the rung needs. The remaining 2,491 still come out of
 the newspaper tail at 30–65%. Six thousand eight hundred rows against
 seven thousand to seven and a half. The second opinion is worth having as a
 column a curator can see, because agreement at the top of the pool is a
-genuine quality mark; it is not worth an upstream dependency, so the recipe
+quality mark; it is not worth an upstream dependency, so the recipe
 is written down and nothing was wired in.
 
 **So the constraint was never the corpus.** It is `vocabulary(10000,
@@ -2465,7 +2465,7 @@ So `coverage(reading, 0.95)` cannot be met by writing word lists. Zipf
 decides that, not effort: the last twenty-four points are tens of
 thousands of words, and the criterion as written is a target no amount of
 curation reaches. That belongs with the other arguable numbers rather than
-being quietly worked towards.
+being worked towards without a word.
 
 And the shape of the curve is the useful part: **the top hundred words are
 worth two thirds of what the entire B1 gap is worth.** `just`, `now`,
@@ -2499,8 +2499,9 @@ capability the client declares, not a command the server reads.**
 
 **`audio.say` returns a path.** Its header defends this well — *"putting a
 wav down a JSON-RPC line would make every caller pay for it in base64"* —
-but the argument quietly assumes the caller shares the disk. Over a socket
-to a phone, bytes are not the expensive option; they are the only one.
+but the argument assumes, without saying so, that the caller shares the
+disk. Over a socket to a phone, bytes are not the expensive option; they
+are the only one.
 
 **Playback is server-side**, `PLAYERS = [afplay aplay paplay]`. Harmless:
 that is the TUI being a thin client over a local server, and the contract
@@ -2547,7 +2548,7 @@ knew:
 - and `lp_rpc_handle` clears it per request, which is the rule
   `lp_lang_asked` already keeps: one caller's claim must not outlive their
   call. Without that line a browser's *no speaker* would still be installed
-  when the next request arrived, and the terminal would quietly stop being
+  when the next request arrived, and the terminal would stop being
   offered listening questions.
 
 ### It was already offering a question the client could not ask
@@ -2685,7 +2686,7 @@ en_US set here is Samantha plus novelty voices (Fred, Ralph, Zarvox,
 Bells), and Samantha is General American. A West Coast accent is not
 something any voice on this machine encodes, and the Premium en_US
 downloads (Ava, Allison, Tom) are not regional either. Samantha is the
-only serious en_US voice installed, so that is the honest pick for a US
+only serious en_US voice installed, so that is the pick for a US
 West Coast request, and the thing it gets right — a General American
 reference the TOEIC listening section also uses — is the part that
 matters for teaching.
@@ -2702,8 +2703,8 @@ because only the mean was ever used.
 
 One thing the estimate could not have known: `du` reports **37 MB**, not
 30.2. The difference is filesystem block rounding over 1,193 small files,
-about 5.8 KB of slack each. For a disk-cost table that is the honest
-number to quote, so both belong — 30.2 MB of audio, 37 MB of disk.
+about 5.8 KB of slack each. For a disk-cost table that is the number
+to quote, so both belong — 30.2 MB of audio, 37 MB of disk.
 
 What it bought, and this is the part worth the disk:
 
@@ -2882,7 +2883,7 @@ continuous-tone field, so quantising spends bytes encoding dither noise
 JPEG never represents at all. WebP's edge is real and small, and not
 worth a third decoder in every future client.
 
-JPEG, 640px, q80, ~100 KB. Worth noting the master would not have fitted:
+JPEG, 640px, q80, ~100 KB. The master would not have fitted:
 2,213,706 bytes is over `AUDIO_FETCH_MAX` by 116 KB, so the very first
 image generated failed the cap — which is why resizing is a step in the
 tool rather than advice in a README.
@@ -2940,7 +2941,7 @@ there.
 
 Both photographs came back as `item_without_form` the first time the
 suite ran, which is correct: a photo has no written form. The easy fix is
-to exempt `photo` the way `skill` is exempted. The honest one is to
+to exempt `photo` the way `skill` is exempted. The correct one is to
 exempt it *and replace what was lost* — `photo_without_file`,
 `photo_without_key` and `photo_short_of_distractors` now demand of a
 photo what `form/3` demands of everything else. An item kind that carries
@@ -2988,7 +2989,7 @@ asked only whether an argument had been supplied.
 
 The fix is one derived question, `lp_has_syllabary()`: does this
 language have any item of kind `grapheme`? Not `lp_lang == "ja"`. A
-chart is a picture of a set of grapheme items, so that is the honest
+chart is a picture of a set of grapheme items, so that is the right
 test, and it is the same move `lp_place_axes` makes when it builds the
 placement axes out of the declared exit criteria instead of a list of
 scripts. A language that later arrives with a syllabary gets its chart,
@@ -3137,7 +3138,7 @@ Two fixes, both one place rather than thirteen:
   and so did `--l1`, `--user`, `--name`, `--data`, `--day-ms`,
   `--chart`, `--audio` and `--rate`. `lp_args_ok` walks the line once
   before anything reads a value. `--voicetest` is deliberately not in
-  that list: its item is genuinely optional and it already looks before
+  that list: its item is optional and it already looks before
   it takes.
 
 The general lesson is the one about `:chart` from two sections up, in a
@@ -3239,7 +3240,7 @@ differ because the two measurements see different things.
 is an empty chair. `lp_period_sessions` has nothing but answer
 timestamps, and the minutes between two answers are usually work —
 reading why the last one was wrong, a card, a sheet, a glyph looked up.
-A tight cap there would quietly punish the student who thinks before
+A tight cap there would punish the student who thinks before
 answering, which is the one behaviour the ladder is trying to buy.
 
 **What this makes time cost.** An answer. A gap is credited because
@@ -3250,7 +3251,7 @@ written nowhere, and the record never asks whether anybody was typing.
 That split was already in the code, with `lp_sit_ms` carrying a comment
 saying it is written nowhere and nobody is graded on it. It took
 somebody asking what a student might do with the number to show that the
-comment was the load-bearing part.
+comment was the part that mattered.
 
 One existing test changed rather than being added to: two answers ten
 minutes apart had been asserted as ten minutes of study since the
@@ -4416,3 +4417,175 @@ wrong; it was found by reading the screen.
 Not done: the axis names themselves (`skill mora_sokuon`,
 `recognise katakana`) are still the criteria's identifiers, and the
 rest of the tutor's sentences have not had the same read.
+
+## :status in words, and a trap question with two right answers
+
+The criteria now have plain names. `:status`, the placement summary
+and its section headers printed the graph's terms --
+`recognise(hiragana)`, `skill(mora_sokuon)`, `vocabulary(50, read)` --
+and lists in Prolog brackets. A new fact, `criterion_means/3`, names
+the criteria a ladder spells out ("reading hiragana", "the small っ (a
+held beat)", "hearing r from l, v from b, and the other pairs"), and
+`lp_crit_plain` words the counts from their numbers ("50 words
+(reading)", "103 kanji (reading)"), so a ladder that adds
+`vocabulary(2500, read)` needs no new line. The term is still the key
+everywhere: lp_level_state's lists, the protocol (which gains a `says`
+field beside `criterion`), the booklet. Only what is printed changed.
+"Period" is "month" on screen, levels are named by their titles, a
+millisecond budget reads in seconds, and the "to work on" block no
+longer repeats every criterion before anything has been reviewed.
+That repetition was the table again, under another heading.
+
+One wording was tried and withdrawn. "No reviews yet" became "not
+started this month", and four answers later the screen still said
+not started: first teaching is not a review, so the sentence was
+false. It says "no reviews yet this month (69 to review)".
+
+Sitting an English placement to read the new summary turned up a
+scoring bug. The twelve loanword traps were asked with their two
+glosses as the options: the English explanation and the Japanese
+translation. The translation is correct (客への奉仕 *is* what
+`service` means), but only the English was marked right. A Japanese
+reader who knew the word was told they did not, which went into
+`no_katakana_reading` and into placement. The reveal also pasted the
+explanation into "It is …": "It is arbeit is German, not English --
+the English word is part-time."
+
+A trap is now asked with `trap_pick/4`: the right meaning against the
+false friend's sense, both in the language the student reads
+(`service`: 客への奉仕 against 無料・おまけ; for `--l1 en`, "work
+done for a customer" against "free of charge"). The English
+explanation is still the lesson, printed after every answer. The
+Japanese options need a native speaker's read, like `travel.pl`.
+
+One open question in the trap design is not settled here. For
+`mansion` and `service` the English word shown is the false friend
+itself, so the question tests the trap. For the other ten, the word
+shown is the right English (`slim`, `outlet`). The false friend
+(`smart`, `consent`) is only the distractor's source, so those ask the
+meaning of a word the katakana does not mislead about. Asking the
+katakana and offering the two English words (スマート: slim or
+smart?) would test the trap directly.
+
+
+The Japanese placement, sat on screen for the first time, read cleanly
+with the new names. It also showed the kanji reveal naming one reading
+only: "権 ... It is おもり". The importer keeps one kun reading, the
+first in kanjidic's order and often the rare one, as the hiragana form,
+and the on reading as the katakana. Both are accepted; only the first
+was said. The reveal now gives both ("It is おもり or ケン"). Choosing
+the kun reading a learner is likely to meet is the importer's job and
+is not done.
+
+## Open after the 2026-11-26 wording pass
+
+Picked up from a session that was working in the poplog repository;
+what it changed is in c85b2f2 and the two sections above.
+
+- Read the 24 trap_pick/4 options in graph/en/items.pl. The 12 Japanese
+  ones need a native speaker, like graph/*/travel.pl.
+- Decide the trap shape for the ten traps where the word shown is the
+  right English (`slim`) and the false friend (`smart`) is only the
+  distractor's source. Asking the katakana and offering the two English
+  words would test the trap directly.
+- `:help` still says "the exit criteria of this level, measured" and
+  ":why -- the derivation: prerequisites, source, belief"; `:plan`
+  prints "(belief 0.0)". Same plain-English pass as :status.
+- The booklet (sheet.p, zine_status_text) still prints criterion terms
+  as headings; lp_crit_plain is there to use.
+- import.p keeps the first kun reading in kanjidic's order as a kanji's
+  hiragana form, often the rare one (権 おもり). The reveal now says both
+  readings; choosing the common one is the importer's job.
+- A full no-content suite run once failed test_langpop_dump while it
+  passed alone and on two reruns. Not reproduced.
+- Should placement ask more than four questions per level before
+  taking hundreds of items as known? Not decided.
+
+## B1: 1,608 words, and what the rung still lacks
+
+graph/en/b1.pl takes `vocabulary(2500, read)` to 2,725 and passes it.
+The pool was tools/draft-en.py's down to rank 8,000 of en_50k (about
+4,600 clean candidates). It was read in four rank bands, each word kept
+or not on whether a B1 learner needs it, and the four drafts were merged
+by a script that refuses a word already taught, a word not in the pool,
+a taken id, and a Japanese gloss shared with any other English item.
+
+The merge found 35 glosses shared ACROSS bands, every one a pair of
+synonyms that two readers each gave the obvious Japanese: huge and
+enormous both 巨大な, prize and award both 賞, check and confirm both
+確認する. That is the shape of B1 -- it is largely the second word for
+things A2 named -- and it is why the gloss rule exists. Each pair now has
+the Japanese that tells it apart, and two words with no fair way to
+(chorus beside choir, racing beside race) were dropped.
+
+All 1,608 resolve in CMUdict, so every B1 word has a pronunciation and
+the sound-contrast edges, and all are in the frequency list.
+
+The rung still cannot be left, for two reasons that are not vocabulary:
+
+- `vocabulary(2000, hear)` waits on recordings: `--audio b1`.
+- `coverage(reading, 0.95)` read 60% when B1 went in, 65% once
+  contraction halves counted for their words, and 73% once inflections
+  did (both below). B1 content words moved it five points. What moves it
+  now is the grammar words the first function-word tranche
+  (docs/langpop-function-words.md, 2026-11-01) did not take: *will,
+  would, if, at, him, her, from, about, by, or*.
+  The second list, 204 rows worth about 17 points, is proposed in
+  docs/langpop-function-words-2.md (2026-12-13). It reaches about 90%,
+  not 95.
+
+No Japanese reader has checked the glosses yet.
+
+## Contraction halves count for their word
+
+The subtitle tokeniser splits *don't* into `don` and `'t`, and the halves
+are 6.39% of the English corpus. They stayed in the denominator, which
+was right, and counted for nothing, which made 93.6% the highest coverage
+any vocabulary could reach: B1's 95% could not be passed by anyone.
+
+`import --source frequency` now sums each half into the count of the word
+it came from (`SHARD_OF` in import.p): `don` for *do*, `'t` for *not*,
+`'ll` for *will*. A student who knows *do* and *not* reads *don't*. The
+denominator is unchanged; the tokens are credited, not dropped, and only
+once the word is taught. `'s` (is, has, us, the possessive) goes to *is*
+and `'d` (would, had) to *would*, the commoner reading of each. `ain`
+has no word and still counts for nothing, 0.02%. A half never sets a
+word's rank.
+
+English reading coverage went from 60.4% to 65.2% with no word added.
+The gap report adds an untaught word's halves to its row, so *will*
+(0.27%) is listed at 0.67% with `'ll`.
+
+## Inflections count with their word
+
+Decided 2026-12-12. Nation's 95% is a figure over word families, which
+count a word's inflections with it; the graph teaches lemmas, so
+`coverage/2` was holding learners to a harder line than the one it cites,
+and the gap report listed *said*, *went*, *thought* and *years* as words
+nobody had taught.
+
+`import --source agid` reads AGID's `infl.txt` (pinned release
+2016.01.19, fetched and checksummed, never committed) and writes
+`inflection(Id, Form)` for each taught word, per level. The frequency
+import then adds an inflection's count to its word's, as it does a
+contraction half: never setting the rank, and only for a word whose own
+spelling is in the list. The gap report counts inflections as held.
+
+What is taken, and why each rule is there:
+
+- verbs and nouns only: adjective entries give `liver` from *live* and
+  `goer` from *go*;
+- variant level 0, no tag, no explanation: `saith 2`, `could {be_able}`
+  and `canned {preserve}` are out, so `could` and `would` stay words to
+  teach in their own right;
+- a form that is itself a taught word stays that word's: `left` is not
+  credited to *leave* while *left* is taught;
+- a form two taught words claim goes to neither: `lives` (*life*,
+  *live*), `leaves` (*leaf*, *leave*), `bases`, `skied`.
+
+AGID is sense-blind, as word families are: `cans` is credited to *can*
+the modal. The count is a family count, not a claim that the student
+knows every sense.
+
+4,972 inflections for 2,264 words across A1, A2 and B1. English reading
+coverage went from 65.2% to 73.5%.

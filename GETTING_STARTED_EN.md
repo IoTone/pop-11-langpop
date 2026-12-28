@@ -56,7 +56,7 @@ three things:
 1. **Your name.**
 2. **What you are learning for** — a test (TOEIC), a trip, talking with
    people, or reading. This changes what holds a level shut and how much
-   is asked by ear. A trip also adds 38 travel phrases.
+   is asked by ear. A trip also adds 72 travel phrases.
 3. **Whether you have studied English before.**
    - `1` (or enter) starts at the beginning.
    - `2` runs a short interview, usually 4 to 12 questions, and places
@@ -93,6 +93,19 @@ A2 words with the pre-school sound work running alongside.
 
 Being asked something again a day after getting it right is the review
 schedule working. The gap widens each time you are right.
+
+## Phrases only, and the time attack
+
+If you want the sentences for a situation and not the course, skip the
+ladder: `:phrases` lists the scenarios (trains, the hotel, food ...) and
+`:phrases train` practises one. `:attack train` adds a clock: 8 seconds
+for each phrase, and no answer in time is wrong. `:attack 5 train` is
+tighter. It is for the long pause before a person who is waiting; nothing
+in it changes your level.
+
+Add `reply` for the closest thing to a real exchange: `:phrases shop
+reply` shows what the clerk says to you ("Cash or card?") and you pick
+what to say back. `:attack 5 shop reply` gives you five seconds to do it.
 
 ## 5. Coming back
 

@@ -129,7 +129,7 @@ a1(e_for,  'for',  'intended for, or on behalf of',  'のために').
 a1(e_with, 'with', 'together with, or using',        'と・で').
 ```
 
-**The honest objection to this group, stated rather than hidden:** a
+**The objection to this group, stated rather than hidden:** a
 preposition with one gloss is a half-truth, and the half that is missing
 is where learners actually fail -- *in* the morning but *on* Monday, and
 nothing in `'の中に'` predicts that. My position is that the one-sense
@@ -181,7 +181,7 @@ This is the precedent the graph has not set. Three ways out:
    different rows -- a translation here, a paragraph there.
 
 2. **A new item kind.** `item(e_the, function, en, a1, own(a1_list))`
-   with its own `note/2`. Honest, and it is a schema change plus
+   with its own `note/2`. Accurate, and it is a schema change plus
    `--check` work plus a question about what else becomes a `function`.
 
 3. **`pattern` items, which already exist.** An article is only learnable
@@ -271,7 +271,7 @@ a1(e_have, 'have', 'owning, or finishing something',         '持つ・〜した
 
 | word | share | why not now |
 |---|---|---|
-| `just` | 0.46% | Four senses in dialogue (*just now*, *just one*, *just leave*, *just a moment*) and no core. The honest gloss is a page. |
+| `just` | 0.46% | Four senses in dialogue (*just now*, *just one*, *just leave*, *just a moment*) and no core. A gloss that covers them is a page. |
 | `like` | 0.41% | The rank is inflated by discourse *like*, which is not the verb and should not be taught as it. `like` the verb belongs at A1 as a verb; this row is not that. |
 | `get` | 0.40% | The most polysemous word in the list. A gloss that covers the rank would say nothing. |
 

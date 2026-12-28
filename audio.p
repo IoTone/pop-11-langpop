@@ -56,7 +56,7 @@
    `model` is declared rather than detected, because an external command
    cannot be asked what weights it loaded.  It is part of the cache key,
    so a line edited in the config is a cache invalidated -- which is the
-   honest behaviour: we cache what the config SAID, and when the claim
+   right behaviour: we cache what the config SAID, and when the claim
    changes the audio is made again.
 
    NOTHING IS SYNTHESISED INSIDE A QUESTION.  lp_audio_path/1 answers
@@ -232,10 +232,16 @@ enddefine;
 ;;; A pattern's form carries a BLANK -- これは___です -- and a voice
 ;;; reading it aloud would say the underscores or swallow them silently.
 ;;; Either way the student hears a sentence that is not the item, so the
-;;; honest answer is that there is nothing here to say yet.
+;;; answer is that there is nothing here to say yet.
 define lp_audio_text(item) -> (text, why);
     lvars item, text = false, why = false, sc, order;
     unless lp_kind(item) then 'no_such_item' -> why; return endunless;
+    ;;; A counter is never said alone -- ふん is not a word anyone says --
+    ;;; and what was asked is a number with it, which one recording per
+    ;;; item cannot hold.  The number recordings are their own step.
+    if lp_kind(item) == "counter" then 'counted' -> why; return endif;
+    ;;; nor is a question of politeness: its wordings are read and chosen
+    if lp_kind(item) == "manner" then 'chosen' -> why; return endif;
     if lp_ilang(item) == "en" then SPOKEN_EN else SPOKEN_JA endif -> order;
     for sc in order do
         lp_form_of(item, sc) -> text;
@@ -295,9 +301,9 @@ enddefine;
 ;;; -------------------------------------------- sound down the same line
 ;;; A PATH IS NO USE TO A CLIENT THAT DOES NOT SHARE THE DISK, and the
 ;;; argument in lp_m_audio_say's header -- that a wav down a JSON-RPC
-;;; line makes every caller pay for it in base64 -- quietly assumed the
-;;; caller did.  Over a socket to a phone, bytes are not the expensive
-;;; option; they are the only one.
+;;; line makes every caller pay for it in base64 -- took it for granted
+;;; that the caller did.  Over a socket to a phone, bytes are not the
+;;; expensive option; they are the only one.
 ;;;
 ;;; This is the whole portable path for the `hear` channel, and it has to
 ;;; be, because a client cannot be given the TEXT instead: a listening
@@ -354,7 +360,7 @@ enddefine;
 
 ;;; The cache key IS the filename, so there is no index to keep in step
 ;;; with the directory: a changed form writes a new name and the old file
-;;; stops being reachable rather than being quietly served.
+;;; stops being reachable rather than being served stale.
 ;;; `rate` is false for "whatever the student is listening at", a name
 ;;; for an explicit one.  It lands in the filename beside the voice, and
 ;;; its VALUE goes through the hash with the model: a config that
@@ -562,7 +568,7 @@ define lp_audio_make(item, rate) -> (path, made, why);
 enddefine;
 
 ;;; ------------------------------------------------- the microphone side
-;;; Stage A of docs/langpop-audio.md: the seam, before any
+;;; Stage A of docs/langpop-audio.md: the interface, before any
 ;;; model.  Two more commands in audio.conf, on exactly the terms the
 ;;; voice is on -- named by the config, absent without consequence:
 ;;;
@@ -1094,6 +1100,30 @@ define lp_audio_level(level, rate) -> (made, cached, skipped);
         else cached + 1 -> cached;
         endif;
     endfor;
+    ;;; NUMBERS HEARD (count.p): about eleven hundred things to say, for
+    ;;; the four listening items of graph/ja/counting.pl, made with the
+    ;;; level that holds them.  Named `count` and keyed by the text, so
+    ;;; one recording serves every question that says it.  Only the
+    ;;; normal rate: lp_count_hear_question asks for nothing else.
+    lvars any_hear = false, t;
+    for i in lp_items do
+        if lp_ilevel(i) == level and lp_ilang(i) == lp_lang
+        and lp_kind(i) == "counter" and lp_count_hear_part(i) then
+            true -> any_hear
+        endif;
+    endfor;
+    if any_hear and (not(rate) or rate == "normal") then
+        for t in lp_count_hear_texts() do
+            lp_audio_make_of('count', t, "ja", "normal", false) -> (path, did, why);
+            if why then
+                skipped <> [[% consword('count:' <> t), consword(why) %]] -> skipped;
+                ;;; no voice, or a voice that fails: the rest would too
+                quitif(why = 'no_voice');
+            elseif did then made + 1 -> made;
+            else cached + 1 -> cached;
+            endif;
+        endfor;
+    endif;
 enddefine;
 
 ;;; ------------------------------------------------ what nothing plays
@@ -1184,6 +1214,13 @@ define lp_audio_stale(lang) -> (stale, kept);
             endif;
         endfor;
     endfor;
+    ;;; and every number a counting question can say (count.p)
+    if lang == "ja" then
+        for w in lp_count_hear_texts() do
+            lp_audio_name_of('count', w, lang, "normal") -> (p, why);
+            note(p);
+        endfor;
+    endif;
     for f in lp_dir_files(dir) do
         lp_audio_stem(f) -> stem;
         nextunless(stem);

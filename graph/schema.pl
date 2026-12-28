@@ -8,6 +8,7 @@
 %       Id      a flat atom, the item's IDENTITY.  An item is not its
 %               spelling: hi_a is the identity, 'あ' is one of its forms.
 %       Kind    grapheme | sound | word | pattern | skill | confusion
+%               | phrase | photo | counter | manner
 %       Lang    ja | en
 %       Level   a ladder node (ladder/3 below), never an integer
 %       Source  provenance, always: own(kana) | jmdict('1358280') |
@@ -19,6 +20,8 @@
 %   requires(Id, Pre)             the prerequisite DAG, within one language
 %   confusable(A, B, Why)         declared one way, read both ways
 %
+%   inflection(Id, Text)          an inflected spelling (`said` for say),
+%                                 counted for coverage, never asked
 %   rank(Id, Scale, N)            an ordinal difficulty proxy, lower first
 %       Scale   freq | grade | strokes
 %
@@ -54,8 +57,8 @@
 
 % Poplog Prolog has no forall/2 -- it is in no library and no help file --
 % so state the idiom once, here.  Under unknown(_, error) above, a rule
-% that reached for forall/2 would now raise rather than quietly never
-% succeed, which is how this was found the slow way.
+% that reached for forall/2 would now raise rather than fail without a
+% word, which is how this was found the slow way.
 all_hold(Cond, Action) :- \+ (Cond, \+ Action).
 
 % Confusability is symmetric; the data states each pair once.
@@ -67,7 +70,7 @@ confused_with(A, B, Why) :- confusable(B, A, Why).
 % this directory (import.p), and a generated file stamps
 % itself with one of these.  The point of the stamp is a distinction the
 % rest of the graph cannot make: a level with no items because nobody has
-% curated it yet and a level with no items because its content was never
+% filled it yet and a level with no items because its content was never
 % BUILT look identical to ready/4, and they are not remotely the same
 % thing to say to a student.
 %
@@ -82,10 +85,47 @@ generated(none, none, none, 0, none).
 % unknown(_, error) above rather than failing.  This one matches nothing.
 rank(none, none, 0).
 
+% Same reason again, for situation/2: only the phrase lists state one, and
+% a graph with no phrase list has none to give.  Matches no real phrase.
+situation(none, none).
+
+% How a phrase is usually written, and the goal it is for; only
+% graph/ja/business.pl states either.  A phrase with no goal is a trip's.
+written(none, none).
+phrase_goal(none, none).
+
+% Two phrases near enough that either could be right where the other is
+% the answer, so neither is offered against the other.
+near_phrase(none, none).
+
+% The right politeness, from graph/ja/business.pl: why an answer is the
+% right one, and the questions asked.
+manner(none, none).
+manner_ask(none, none, none, none, none, none).
+violation(manner_unasked(I)) :-
+    item(I, manner, _, _, _), \+ manner_ask(I, _, _, _, _, _).
+
+% drafts(on) is added by the loader when LANGPOP_DRAFTS is set.
+drafts(none).
+
+% And for reply/2: what a traveller can say back to what is said to them.
+% Only a phrase list that has exchanges states any.
+reply(none, none).
+
+% counter/2 is stated by graph/ja/counting.pl, which always loads; the
+% clause is for a graph assembled without it, as the others above are.
+counter(none, none).
+
+% A counter item names a counter count.p knows, or the date sum.
+violation(counter_unknown(I, N)) :-
+    counter(I, N), I \== none, N \== calendar, \+ lp_count_is(N).
+violation(counter_not_an_item(I)) :-
+    counter(I, _), I \== none, \+ item(I, counter, _, _, _).
+
 content_built(Lang, Level) :- generated(_, Lang, Level, N, _), N > 0.
 
 % A level that declares an exit criterion but holds no items.  Not a
-% violation: it is the honest state of a ladder whose upper rungs are
+% violation: it is the normal state of a ladder whose upper rungs are
 % still to be written, and check(graph) would then never be clean.  It is
 % reported on its own, by whoever asks.
 level_empty(Lang, Level) :-
@@ -150,6 +190,15 @@ why(_).
 % --- Integrity -----------------------------------------------------------
 % Checks the test suite runs over whatever graph is loaded.  Each one
 % enumerates violations; no answers means the graph is sound.
+
+% A reply joins two phrases of one language.  The drill shows the first
+% and offers the second, so either end missing is a question with a hole
+% in it.
+violation(reply_not_a_phrase(C, R)) :-
+    reply(C, R), C \== none,
+    ( \+ item(C, phrase, _, _, _) ; \+ item(R, phrase, _, _, _) ).
+violation(reply_crosses_language(C, R)) :-
+    reply(C, R), item(C, _, L1, _, _), item(R, _, L2, _, _), L1 \== L2.
 
 violation(level_not_on_ladder(I, Lang, Level)) :-
     item(I, _, Lang, Level, _), \+ ladder(Lang, _, Level).
@@ -250,6 +299,14 @@ index :- photo(I, P), lp_photo(I, P), fail.
 index :- depicts(I, T), lp_depict(I, yes, T), fail.
 index :- misdepicts(I, T), lp_depict(I, no, T), fail.
 index :- starter_kanji(I, K), lp_skanji(I, K), fail.
+index :- situation(I, S), lp_situ(I, S), fail.
+index :- written(I, W), lp_written_as(I, W), fail.
+index :- manner(I, W), lp_manner_why_is(I, W), fail.
+index :- manner_ask(I, A, R, X, Y, Z), lp_manner_ask_is(I, A, R, X, Y, Z), fail.
+index :- near_phrase(A, B), lp_near_phrase(A, B), fail.
+index :- phrase_goal(I, G), lp_phrase_goal_is(I, G), fail.
+index :- counter(I, N), lp_counter_item(I, N), fail.
+index :- reply(C, R), lp_reply(C, R), fail.
 index :- ladder(Lang, N, Level), lp_ladder(Lang, N, Level), fail.
 index :- exit(Lang, Level, C, Th, Ms), lp_exit(Lang, Level, C, Th, Ms), fail.
 index :- resource(R, Lang, Kind, Target, Url, Checked),
@@ -391,10 +448,34 @@ freqs.
 corpora :- corpus(S, E, T), S \== none, lp_take(c(S, E, T)), fail.
 corpora.
 
+% An inflected spelling of a word the graph teaches: inflection(e_say,
+% 'said').  Imported from AGID (import.p --source agid), never committed.
+% It is not a form/3: nothing asks for `said` as the answer to `say`.
+% What it changes is coverage: the frequency import sums an inflection's
+% count into its word's, because the 95% reading line is measured over
+% word families, which count a word's inflections with it.  Guarded like
+% freq/3.
+inflection(none, none).
+
+inflections :- inflection(I, T), I \== none, lp_take(i(I, T)), fail.
+inflections.
+
 % What a level is called and what it is, in words a student can read.
 level_says :- level_name(L, V, N, _), level_means(L, V, M),
     lp_take(n(L, V, N, M)), fail.
 level_says.
+
+% What an exit criterion is, in the same words.
+criterion_means(none, none, none).
+criterion_says :- criterion_means(L, C, M), L \== none,
+    lp_take(m(L, C, M)), fail.
+criterion_says.
+
+% A loanword trap's meaning question: see graph/en/items.pl.
+trap_pick(none, none, none, none).
+trap_picks :- trap_pick(I, L, R, W), I \== none,
+    lp_take(t(I, L, R, W)), fail.
+trap_picks.
 
 probes :- probe(S, F), S \== none, lp_take(p(S, F)), fail.
 probes.

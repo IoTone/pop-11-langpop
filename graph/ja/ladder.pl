@@ -33,6 +33,21 @@ level_means(ja, n3, 'intermediate Japanese: the bridge to everyday material').
 level_means(ja, n2, 'upper-intermediate Japanese: newspapers, and speech at natural speed').
 level_means(ja, n1, 'advanced Japanese').
 
+% criterion_means(Lang, Criterion, Plain) -- an exit criterion as :status
+% and placement name it to a student.  The term is the key and stays in
+% the graph; nobody should have to read skill(mora_sokuon) to know what
+% is holding them.  Counts (vocabulary, kanji) are worded by langpop.p
+% from their numbers and need no line here.
+criterion_means(ja, recognise(hiragana), 'reading hiragana').
+criterion_means(ja, recognise(katakana), 'reading katakana').
+criterion_means(ja, skill(mora_count),   'counting the beats in a word').
+criterion_means(ja, skill(mora_sokuon),  'the small っ (a held beat)').
+criterion_means(ja, skill(dakuten),      'the marks that change a sound (か/が, は/ぱ)').
+criterion_means(ja, counting(numbers),    'hearing numbers and prices').
+criterion_means(ja, counting(times),      'hearing the time').
+criterion_means(ja, counting(dates),      'hearing a date').
+criterion_means(ja, counting(lengths),    'hearing how long something takes').
+
 % exit(Lang, Level, Criterion, Threshold, LatencyMs)
 %
 % The latency is not decoration.  A student who works out か from a chart
@@ -56,7 +71,7 @@ exit(ja, preschool, skill(dakuten),        0.90, 3000).
 % The hear channel is checked when a voice is installed (audio.conf):
 % the word is played and the student types what they heard.  With no
 % voice these report as unverifiable rather than as zero, which is the
-% honest answer: see langpop.p's VERIFIABLE.
+% correct answer: see langpop.p's VERIFIABLE.
 %
 % kanji takes no hear channel.  A character is not heard -- its READING
 % is, and that is the word's channel, not the character's.  A HIRAGANA
@@ -71,6 +86,13 @@ exit(ja, preschool, vocabulary(50, hear),  0.80, 4000).
 exit(ja, n5, vocabulary(800, read),    0.80, 4000).
 exit(ja, n5, vocabulary(800, hear),    0.80, 4000).
 exit(ja, n5, kanji(103, read),         0.80, 4000).
+% Numbers by ear (graph/ja/counting.pl): each heard and typed, for every
+% goal.  Six seconds and not four, because a time or a date takes longer
+% to type than a word.
+exit(ja, n5, counting(numbers),        0.80, 6000).
+exit(ja, n5, counting(times),          0.80, 6000).
+exit(ja, n5, counting(dates),          0.80, 6000).
+exit(ja, n5, counting(lengths),        0.80, 6000).
 
 exit(ja, n4, vocabulary(1500, read),   0.80, 3500).
 exit(ja, n4, vocabulary(1500, hear),   0.80, 3500).
@@ -125,3 +147,4 @@ provenance(exit(ja, n1, kanji(_, _), _, _), kanjidic2(jlpt(1))).
 provenance(exit(ja, _, vocabulary(_, _), _, _), estimate(community)).
 provenance(exit(ja, _, recognise(_), _, _), own(kana)).
 provenance(exit(ja, _, skill(_), _, _), own(kana)).
+provenance(exit(ja, _, counting(_), _, _), own(counting)).

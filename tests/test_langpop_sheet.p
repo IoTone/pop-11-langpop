@@ -49,7 +49,7 @@ check('か is the k row, first column',
 ;;; The d row has holes, and they are the truth about the table rather
 ;;; than a bug in the chart: ぢ and づ are spellings of じ and ず, not
 ;;; sounds of their own, so kana.pl does not hold them.  A hand-placed
-;;; grid would have quietly filled them in.
+;;; grid would have filled them in.
 lvars dr = lp_pos_in("d", [vowel k s t n_row h m y r w moraic g z d b p]);
 check('だ is there', hd(grid(dr, 1)), 'だ');
 check_false('ぢ is not', grid(dr, 2));
@@ -255,13 +255,13 @@ check_true('latin is narrower', sheet_em('ab') < 2.0);
 ;;; glyph the pitch has to carry 1.36 * size; beside it, only 0.88 --
 ;;; so the page keeps its eight rows at 24pt instead of losing four of
 ;;; them.
-lvars gsize, ghx, ghy;
-zine_glyph_box('国', 120, 1000) -> (gsize, ghx, ghy);
+lvars gterm, gsize, ghx, ghy;
+zine_glyph_box('国', 120, 1000) -> (gterm, gsize, ghx, ghy);
 check('an ideograph is set at 24pt', gsize, 170);
 check('with its hint on the same baseline', ghy, 1000);
 check_true('and beside it rather than under', ghx > 120);
 
-zine_glyph_box('あ', 120, 1000) -> (gsize, ghx, ghy);
+zine_glyph_box('あ', 120, 1000) -> (gterm, gsize, ghx, ghy);
 check('a kana keeps 18pt', gsize, 130);
 
 ;;; BUT ITS HINT MOVES BESIDE ANYWAY, which is not about the kana.  A
@@ -274,7 +274,7 @@ check_true('clear of the glyph', ghx > 120);
 ;;; A latin term is a word and not a glyph: the hint stays underneath,
 ;;; which is the arrangement the page was built with and is right for
 ;;; the case it was built for.
-zine_glyph_box('water', 120, 1000) -> (gsize, ghx, ghy);
+zine_glyph_box('water', 120, 1000) -> (gterm, gsize, ghx, ghy);
 check('a latin term keeps 18pt', gsize, 130);
 check('with its hint under', ghy, 1062);
 check('at the same left edge', ghx, 120);
@@ -287,7 +287,8 @@ check_true('a hint beside a glyph gets fewer characters',
 ;;; END TO END, on the page itself, because the two checks above would
 ;;; both pass with the constant wired to nothing.
 if lp_ilang("w_denwa") then
-    lvars kpage = zine_plan_page([% "w_denwa", "hi_a" %], 0, 3, 'Next');
+    lvars (kpage, kused) = zine_plan_page([% "w_denwa", "hi_a" %], 0, 3, 'Next');
+    check('both rows fit', kused, 2);
     check_true('the page sets the kanji word at 24pt',
                issubstring('font-size="170"', kpage) /== false);
     check_true('and the kana beside it at 18pt',
@@ -377,6 +378,21 @@ check_true('it is a landscape A4 svg',
            issubstring('width="297mm" height="210mm"', zs) /== false);
 check_true('with a viewBox in the same units',
            issubstring('viewBox="0 0 5940 4200"', zs) /== false);
+
+;;; A printed page leaves the site's footer behind, so it carries the
+;;; notice itself.
+check_true('the zine carries the copyright',
+           issubstring('Copyright © 2026 IoTone, Inc.', zs) /== false);
+check_true('drawn in the terminal it says this machine',
+           issubstring(hd(zine_wrap(zine_say("privacy"), 38)), zs) /== false);
+true -> sheet_served;
+lvars zss = zine_svg('Tester');
+check_true('drawn by the server it does not',
+           issubstring(hd(zine_wrap(zine_say("served"), 38)), zss) /== false
+           and issubstring(hd(zine_wrap(zine_say("privacy"), 38)), zss) == false);
+false -> sheet_served;
+check_true('and so does a chart',
+           issubstring('Copyright © 2026 IoTone, Inc.', sheet_chart("hiragana")) /== false);
 
 ;;; Everything stays on the sheet.  The first draft of the cover put
 ;;; がんばって at 290 units a glyph, which is 1450 across a 1485 panel,
@@ -517,7 +533,7 @@ check_true('the measured criteria are worded for the reader too',
 check_false('and not twice, in English as well',
             issubstring('% right,', enz) /== false);
 
-;;; Which is only honest if the numbers are the SAME numbers: the page
+;;; Which only holds if the numbers are the SAME numbers: the page
 ;;; and the screen read one measurement, worded twice.
 lvars sr = lp_status_rows();
 check_true('there are criteria', sr /== []);
@@ -611,8 +627,8 @@ enddefine;
 define zine_pages(display) -> pages;
     lvars display, plan = lp_plan(), rows = sheet_today(0), pages;
     [% zine_cover(display), zine_where(), zine_doing(),
-       zine_plan_page(plan, 0, 4, zine_say("next")),
-       zine_plan_page(plan, 9, 5, zine_say("then")),
+       zine_plan_page(plan, 0, 4, zine_say("next")).erase,
+       zine_plan_page(plan, 8, 5, zine_say("then")).erase,
        zine_ladder(), zine_again(rows), zine_back() %] -> pages;
 enddefine;
 
@@ -636,6 +652,35 @@ for zpg in zine_pages('Tester') do
     if zine_overrun(zpg) > zworst then zine_overrun(zpg) -> zworst endif;
 endfor;
 check('nor any Japanese one', zworst, 0);
+
+;;; A title is fitted, and a short one is left at full size.
+check_true('a short title keeps 20pt',
+           issubstring('font-size="140"', zine_title('Next', false)) /== false);
+lvars tsz = zine_fit('Worth another look', ((1485 - 240) * 85) div 100, 140);
+check_true('a long one is smaller, but still a title', tsz < 140 and tsz >= 100);
+
+;;; A PHRASE IS NOT A GLYPH.  りょこうのもくてきはなんですか was set at
+;;; the size chosen for one kana, crossed the fold and put its hint on
+;;; page 8.  And a rule has no written form: page 7 printed `mora_sokuon`.
+if lp_ilang("tc_mokuteki") then
+    lvars zmiss = zine_again([% {tc_mokuteki wrong}, {mora_sokuon wrong},
+                                {hi_a unknown} %]);
+    check('a phrase on page 7 stays on its panel', zine_overrun(zmiss), 0);
+    check_true('and is all there, only smaller',
+               issubstring('りょこうのもくてきはなんですか', zmiss) /== false);
+    check_true('a rule shows what it is, not its name',
+               issubstring('mora_sokuon', zmiss) == false);
+    lvars (zp4, zu4) = zine_plan_page([% repeat 12 times "tc_mokuteki" endrepeat %],
+                                      0, 4, 'Next');
+    check('a plan page of phrases stays on its panel', zine_overrun(zp4), 0);
+    check_true('and holds fewer of them than eight, since each is taller',
+               zu4 < 8 and zu4 > 0);
+    lvars (zp5, zu5) = zine_plan_page([% repeat 12 times "tc_mokuteki" endrepeat %],
+                                      zu4, 5, 'Then');
+    check('the next page starts where it stopped', zu5 > zu4, true);
+else
+    printf(';;; travel phrases not loaded -- the long term not checked\n');
+endif;
 
 ;;; ------------------------------------------------------- fitting the type
 ;;; An em is two columns, which is zine_cw's unit: a kana is one em and a
