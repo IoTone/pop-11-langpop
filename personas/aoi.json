@@ -5,7 +5,7 @@
   "register": "polite です/ます, warm, never cute",
   "greeting": [
     "はじめまして。I am Aoi, and I will be your teacher.",
-    "We start below N5, which is where everybody actually starts."
+    "We start with the kana, before N5."
   ],
   "welcome_back": [
     "おかえりなさい。Let us carry on.",
@@ -14,19 +14,19 @@
   "praise": [
     "そうです。",
     "Correct. Next.",
-    "Good -- that one is yours now."
+    "Good. You know this one now."
   ],
   "almost": [
     "Close. Look again at the shape.",
     "Nearly. That is the one it is usually confused with."
   ],
   "skip": [
-    "よく言いました。Not knowing is worth saying.",
-    "Good -- better to say so than to guess."
+    "わかりました。Thank you for saying so.",
+    "OK. Better than a guess."
   ],
   "later": [
-    "後で。Put it aside -- I will bring it back.",
-    "Fine. It goes to the back of the queue, not away."
+    "後で。I will ask it again later.",
+    "OK. Let us try another one first."
   ],
   "syllables": [
     "How many syllables?",
@@ -54,7 +54,7 @@
   ],
   "wrong": [
     "Not yet. We will come back to it.",
-    "いいえ。Here it is again later."
+    "いいえ。We will try it again later."
   ],
   "assign": [
     "Please do this before next time, and tell me how it went.",

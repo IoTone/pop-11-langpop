@@ -5,7 +5,7 @@
   "register": "plain business English, slow, no idioms until B1",
   "greeting": [
     "Good morning. I am Mr Hill, and I will be your teacher.",
-    "We begin with sounds, not words. The words come after."
+    "We begin with sounds. Words come next."
   ],
   "welcome_back": [
     "Welcome back. Let us continue where we stopped.",
@@ -21,12 +21,12 @@
     "Close, but that is the katakana meaning, not the English one."
   ],
   "skip": [
-    "Fair enough -- saying so beats guessing.",
-    "That is the honest answer, and it helps me more."
+    "OK. Thank you for saying so.",
+    "That helps me more than a guess."
   ],
   "later": [
     "Put it aside. It will come round again today.",
-    "Fine -- later it is. I will not forget it."
+    "OK. I will ask it again later."
   ],
   "syllables": [
     "How many syllables? English, not the katakana.",
@@ -47,14 +47,14 @@
   ],
   "timeup": [
     "Time.",
-    "Out of time -- the words must be ready sooner."
+    "Time is up. Try to answer faster."
   ],
   "slip": [
     "Typo!  Please try again."
   ],
   "wrong": [
     "Not yet. We will return to it.",
-    "No -- and that is a common one, so do not worry."
+    "No. Many learners miss this one."
   ],
   "assign": [
     "Please do this before our next session, and report back.",
