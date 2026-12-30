@@ -268,13 +268,13 @@ Aoi>                          <- empty line: the next thing to learn
 
 Aoi>
   い    ->  o
-  Close. Look again at the shape.  That is お -- the two are confused constantly.
+  Close. Look again at the shape.  That is お. The two are often confused.
 
 Aoi> :why hi_ka
   か  (grapheme, preschool, own(kana))
     ka
     missing(hi_a)  missing(hi_i)  missing(hi_u)  missing(hi_e)  missing(hi_o)
-    belief 0.0 on channel read (mastery is 0.8)
+    reading: 0.0 (learnt at 0.8)
 ```
 
 An empty line asks for the next thing to learn: the item with the weakest
@@ -759,7 +759,7 @@ set has to have been reviewed this period, so nothing passes on a sample.
 `:status` names the items holding a criterion back:
 
 ```
-    To work on (slow or missed last time) -- :drill practises them:
+    To work on (missed or slow last time). :drill practises them:
       reading hiragana: は  つ  か  ん  め wrong  こ wrong  (9 not reviewed yet this month)
 ```
 
@@ -866,7 +866,7 @@ by meeting **every** criterion on it:
 ```
   lang  level      criteria  can it be left?
   ja    preschool  7         yes
-  ja    n5         3         not yet -- but only for want of running --audio here
+  ja    n5         3         not yet: the sound files have not been made (run --audio)
   ja    n1         3         not yet -- short
   en    preschool  4         yes
   en    a1         2         yes

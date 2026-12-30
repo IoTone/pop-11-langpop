@@ -625,14 +625,14 @@ define lp_m_next(msg) -> res;
         false -> ch; false -> requeued; "practice" -> phase;
         unless item then
             jsonrpc_obj([% 'item', json_null,
-                           'note', 'nothing to practise -- no latest review here was slow or missed' %])
+                           'note', 'Nothing to practise: no recent review was slow or missed.' %])
                 -> res;
             return;
         endunless;
     endif;
     unless item then
         jsonrpc_obj([% 'item', json_null,
-                       'note', 'nothing here can be checked by typing -- try assign' %])
+                       'note', 'Nothing here can be practised by typing. Try an assignment.' %])
             -> res;
         return;
     endunless;
@@ -722,8 +722,8 @@ define lp_m_answer(msg) -> res;
                        'item', if took then lp_jkey(took) else json_null endif,
                        'recorded', false,
                        'requeued', took and true,
-                       'reply', if took then 'Taken back. It will come round again.'
-                                else 'nothing to take back' endif,
+                       'reply', if took then 'Undone. You will see it again.'
+                                else 'There is nothing to undo.' endif,
                        'belief', if took then lp_bel(took, lp_primary(took))
                                  else json_null endif %]) -> res;
         return;
@@ -781,7 +781,7 @@ define lp_m_answer(msg) -> res;
                        'recorded', false,
                        'requeued', may,
                        'reply', if may then lp_line('later')
-                                else 'that one has been put off twice -- it needs an answer'
+                                else 'You have put this off twice. Please answer it now.'
                                 endif,
                        'belief', lp_bel(item, lp_primary(item)) %]) -> res;
         return;
@@ -1613,7 +1613,7 @@ define lp_m_assign(msg) -> res;
     lp_assign_pick() -> (item, r, again);
     unless item then
         jsonrpc_obj([% 'assignment_id', json_null,
-                       'note', 'everything ready for you can be checked here' %])
+                       'note', 'Everything ready for you can be practised here.' %])
             -> res;
         return;
     endunless;
@@ -1667,14 +1667,14 @@ define lp_m_report(msg) -> res;
         2 -> tier;
         lp_record(a(2), lp_primary(a(2)), 2,
                   if frac >= 0.7 then "right" else "wrong" endif, 0);
-        'a reported result carries an item to just below mastery; '
-            <> 'the next check here settles it' -> note;
+        'Your score counts. The next question on it here decides '
+            <> 'if it is learnt.' -> note;
     elseif member(lp_norm(outcome sys_>< ''),
                   ['ok' 'done' 'yes' 'finished' 'complete']) then
         false -> frac; 3 -> tier;
         lp_record(a(2), lp_primary(a(2)), 3, "right", 0);
-        'compliance alone cannot reach mastery -- report a result, '
-            <> 'or let the tutor check you' -> note;
+        'Noted. To have it marked learnt, report a score or '
+            <> 'answer it here.' -> note;
     else
         ;;; Anything else is refused rather than filed as compliance.  A
         ;;; client that sends "18 out of 20" without the slash means a

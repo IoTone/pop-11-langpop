@@ -384,6 +384,16 @@ define lp_primary(item) -> ch;
     hd(lp_channels(item)) -> ch;
 enddefine;
 
+;;; A channel as a learner would say it.
+define lp_channel_plain(ch) -> s;
+    lvars ch, s;
+    ch sys_>< '' -> ch;
+    if ch = 'read' then 'reading'
+    elseif ch = 'hear' then 'listening'
+    elseif ch = 'speak' then 'speaking'
+    else 'score' endif -> s;
+enddefine;
+
 ;;; Which channels this build can actually check.
 ;;;
 ;;; `hear` WAS absent, on the grounds that there is no audio anywhere in
@@ -1766,26 +1776,26 @@ enddefine;
 define lp_goal_means(g) -> s;
     lvars g, s;
     if     g == "exam" then
-        'To finish a level you need every skill, reading and listening, '
-        <> 'at the speed the test expects.'
+        'You need every skill, reading and listening, to finish a level.  '
+        <> 'You answer at the speed of the test.'
     elseif g == "travel" then
-        'To finish a level you need every skill, reading and listening, '
-        <> 'but you get twice as long to answer.'
+        'You need every skill, reading and listening, to finish a level.  '
+        <> 'You get twice as long to answer.'
         <> if lp_goal_far(g) then
                '  A trip needs nothing past ' <> lowertoupper(lp_goal_far(g) sys_>< '')
                <> '.'
            else '' endif
     elseif g == "conversation" then
-        'To finish a level you need the listening skills only, and words '
-        <> 'come by ear twice as often.  Reading is still asked and still '
-        <> 'shown, and you get half as long again to answer.'
+        'You need only the listening skills to finish a level.  '
+        <> 'You hear words twice as often.  You still get reading questions.  '
+        <> 'You get half as long again to answer.'
     elseif g == "business" then
-        'To finish a level you need every skill, reading and listening, '
-        <> 'and you get half as long again to answer.  The phrases of work '
-        <> 'come first.'
+        'You need every skill, reading and listening, to finish a level.  '
+        <> 'You get half as long again to answer.  The phrases for work come first.'
     else
-        'To finish a level you need the reading skills only.  Listening is '
-        <> 'still asked and still shown, and you get half as long again to answer.'
+        'You need only the reading skills to finish a level.  '
+        <> 'You still get listening questions.  '
+        <> 'You get half as long again to answer.'
     endif -> s;
 enddefine;
 
@@ -4953,8 +4963,8 @@ define lp_sit_check();
     lp_sit_goal() -> g;
     returnunless(g and lp_sit_ms() >= g * 60000);
     true -> lp_sit_said;
-    printf('\n  (%p minutes -- that is the sitting I asked you for.'
-           <> '  Stopping here is fine; so is carrying on.)\n', [% g %]);
+    printf('\n  (%p minutes: today\'s suggested time is done.'
+           <> ' You can stop or carry on.)\n', [% g %]);
 enddefine;
 
 define lp_sit_show();
@@ -5606,7 +5616,7 @@ define lp_drill(item, ch) -> done;
         (if other or kslip then "near" else "wrong" endif) -> lp_last_outcome;
         lp_answer_ms(t0, i0) -> lp_last_ms;
         if other then
-            printf('  %p  That is %p -- the two are confused constantly.\n',
+            printf('  %p  That is %p. The two are often confused.\n',
                    [% lp_line('almost'), lp_any_form(other) %]);
         elseif kslip then
             printf('  %p  That is the beats in %p.  The English word has %p.\n',
@@ -5694,7 +5704,7 @@ define lp_assign() -> a;
     lp_assign_pick() -> (item, r, again);
     unless item then
         printf('  Nothing to assign: everything ready for you can be '
-               <> 'checked here.\n');
+               <> 'practised here.\n');
         return;
     endunless;
     if again then
@@ -5736,15 +5746,14 @@ define lp_report(id, outcome) -> ok;
         2 -> tier;
         lp_record(a(2), lp_primary(a(2)), 2,
                   if frac >= 0.7 then "right" else "wrong" endif, 0);
-        printf('  Recorded: %p of %p, as reported evidence (tier 2).\n', [% got, tot %]);
-        printf('  A reported score carries an item to just below mastery;\n');
-        printf('  the next check here is what settles it.\n');
+        printf('  Saved: %p of %p.\n', [% got, tot %]);
+        printf('  Your score counts. The next question on it here decides\n');
+        printf('  if it is learnt.\n');
     else
         3 -> tier;
         lp_record(a(2), lp_primary(a(2)), 3, "right", 0);
-        printf('  Recorded: done, as compliance (tier 3).\n');
-        printf('  Compliance alone cannot reach mastery -- tell me a result\n');
-        printf('  next time, or let me check you here.\n');
+        printf('  Saved.\n');
+        printf('  To have it marked learnt, report a score or answer it here.\n');
     endif;
     {% a(1), a(2), a(3), a(4), 'reported' %} -> a;
     [% lvars e; for e in lp_assigns do
@@ -6694,13 +6703,13 @@ define lp_status_text(r) -> txt;
         sprintf('%p of %p %ps learned (%p available)',
                 [% r(3), r(4), r(6), r(5) %])
     elseif r(2) == "audio" then
-        sprintf('cannot be checked on this machine -- it needs sound (%p %ps)',
+        sprintf('needs sound, which is not set up for this tutor (%p %ps)',
                 [% r(5), r(6) %])
     elseif r(2) == "covered" then
         sprintf('%p%% of running text, over %p words (%p, need %p%%)',
                 [% r(3), r(5), r(6), r(4) %])
     elseif r(2) == "unbuilt" then
-        'not measured yet -- the material for it is not installed'
+        'not measured yet: its material is not installed'
     elseif r(6) == 0 and r(9) == 0 then
         ;;; Nothing to read yet rather than nought per cent.  A student
         ;;; who has not been asked anything this period has not failed
@@ -7103,7 +7112,7 @@ define lp_practice(limit);
     endif;
     printf('\n  Practice: %p item(s) that were slow or missed at their latest\n',
            [% length(todo) %]);
-    printf('  review.  Nothing here is scored -- it is for getting quicker.\n');
+    printf('  review.  Not scored. This is to get faster.\n');
     for o in todo do
         lp_journal -> before;
         quitunless(lp_drill(o(1), lp_primary(o(1))));
@@ -7128,7 +7137,7 @@ define lp_practice(limit);
         for o in slow do printf(' %p', [^o]) endfor;
         printf('\n  :drill again goes round them all once more.\n');
     else
-        printf('\n  Their reviews are what count -- they come round on their own days.\n');
+        printf('\n  Your next reviews are what count.\n');
     endif;
 enddefine;
 
@@ -7311,7 +7320,7 @@ define lp_phrase_round(secs, sit, say);
     if secs then
         printf('  %p seconds for each.  No answer in time is wrong.\n', [% secs %]);
     endif;
-    printf('  Nothing here changes your level or your reviews.\n');
+    printf('  This does not change your level or your reviews.\n');
     for item in items do
         quitunless(lp_drill(item, "read"));
         nextunless(lp_last_outcome);
@@ -7348,9 +7357,9 @@ define lp_phrase_round(secs, sit, say);
                        [% t, lp_gloss_of(item, if lp_ilang(item) == "ja" then "en" else "ja" endif) %]);
             endif;
         endfor;
-        printf('  Run it again: those come first.\n');
+        printf('  Play again and these come first.\n');
     elseif secs and secs > 3 then
-        printf('  All in time.  Try :attack %p.\n', [% max(ATTACK_MIN, secs - 2) %]);
+        printf('  All answered in time. Try :attack %p.\n', [% max(ATTACK_MIN, secs - 2) %]);
     endif;
 enddefine;
 
@@ -7393,7 +7402,7 @@ define lp_status_work();
         ;;; repeating every criterion here buried the ones with a name.
         nextif(misses == [] and rd == 0);
         unless said then
-            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
+            printf('\n    To work on (missed or slow last time). :drill practises them:\n');
             true -> said;
         endunless;
         ;;; A set of one is the criterion itself: naming the item again
@@ -7427,7 +7436,7 @@ define lp_status();
     printf('    learning for: %p%p\n',
            [% lp_goal(),
               if lp_goal_set_for() then ''
-              else ' (a guess -- :goal tells me)' endif %]);
+              else ' (a guess; set it with :goal)' endif %]);
     printf('\n    To finish this level:\n');
     for r in lp_status_rows() do
         printf('    %p: %p\n', [% lp_crit_plain(r(1)), lp_status_text(r) %]);
@@ -7471,7 +7480,7 @@ define lp_status();
     ;;; read as fifty words nobody has learned.
     if lp_hear_able() and not(lp_can_hear()) then
         printf('    listening is waiting: %p\n',
-               [% if not(lp_sound) then 'sound is off -- :audio on brings it back'
+               [% if not(lp_sound) then 'sound is off. :audio on turns it back on'
                   else 'your sound is muted or turned right down' endif %]);
     endif;
     if lpassed then
@@ -7495,7 +7504,7 @@ define lp_status();
     ;;; when to come back rather than left to wonder.
     lvars soon = lp_review_soonest();
     if owed == 0 and soon and soon > 0 then
-        printf('    nothing owed today -- the next review comes round in %p day(s)\n',
+        printf('    no reviews due today; the next is in %p day(s)\n',
                [% max(1, round(soon / lp_day_ms)) %]);
     endif;
     ;;; HOW THE MONTH HAS ACTUALLY GONE, and a schedule only if it has
@@ -7506,7 +7515,7 @@ define lp_status();
     lvars worked, elapsed, adv = lp_schedule_advice();
     lp_period_worked() -> (worked, elapsed);
     if elapsed > 1 then
-        printf('    %p of the last %p days had some study in them\n',
+        printf('    you studied on %p of the last %p days\n',
                [% worked, elapsed %]);
     endif;
     if adv then
@@ -7920,7 +7929,7 @@ define lp_audit_rungs_show(crows);
                   if r(4) == "ok" then 'yes'
                   elseif r(4) == "no_exit" then 'NO -- it declares no exit criterion'
                   elseif r(4) == "unrendered" then
-                      'not yet -- but only for want of running --audio here'
+                      'not yet: the sound files have not been made (run --audio)'
                   elseif r(4) == "needs_audio" then
                       'yes -- with an audio criterion excused, so partly unmeasured'
                   else 'not yet -- ' <> (r(4) sys_>< '') endif %]);
@@ -7987,8 +7996,8 @@ define lp_why(item);
     else
         for a in answers do printf('    %p\n', [% lp_term_str(a) %]) endfor;
     endif;
-    printf('    belief %p on channel %p (mastery is %p)\n',
-           [% lp_bel(item, lp_primary(item)), lp_primary(item), MASTERY %]);
+    printf('    %p: %p (learnt at %p)\n',
+           [% lp_channel_plain(lp_primary(item)), lp_bel(item, lp_primary(item)), MASTERY %]);
 enddefine;
 
 ;;; -------------------------------------------------- who is at the keyboard
@@ -8603,14 +8612,14 @@ enddefine;
 define lp_help();
     printf('\n  <enter>          the next thing to learn\n');
     printf('  :plan            what is ready now, and why that order\n');
-    printf('  :why <item>      the derivation: prerequisites, source, belief\n');
-    printf('  :status          the exit criteria of this level, measured\n');
-    printf('  :progress        the last four weeks, a mark a day, and the trend\n');
-    printf('  :drill           practise what :status says is slow -- unscored, timed\n');
-    printf('  :phrases         practise phrases for a situation, with no course to follow\n');
+    printf('  :why <item>      why this item is ready\n');
+    printf('  :status          how close you are to the next level\n');
+    printf('  :progress        the last four weeks, day by day\n');
+    printf('  :drill           practise what you missed or were slow on (not scored)\n');
+    printf('  :phrases         practise phrases for one situation\n');
     printf('                   (add say, understand or reply to choose how they are asked;\n');
     printf('                   reply shows what someone says to you)\n');
-    printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
+    printf('  :attack [secs]   phrases against the clock; a late answer counts as wrong\n');
     printf('  :place           find out where you are, instead of guessing\n');
     printf('  :oops            that answer was an accident -- ask me again later\n');
     if lp_has_syllabary() then
@@ -8633,14 +8642,14 @@ define lp_help();
     if lp_has_syllabary() then
         printf('  :chart <script>  hiragana, katakana or youon, on one page\n');
     endif;
-    printf('  :assign          something to do away from the keyboard\n');
-    printf('  :report <n> ok   done it (compliance)\n');
-    printf('  :report <n> 17/20  done it, with a result\n');
+    printf('  :assign          homework\n');
+    printf('  :report <n> ok   homework done\n');
+    printf('  :report <n> 17/20  homework done, with a score\n');
     printf('  :goal            what you are learning for (exam, travel, conversation, reading)\n');
     printf('  :level <name>    move to another level\n');
     printf('  :time            how long this sitting has run\n');
     printf('  :quit            save and stop\n');
-    printf('\n  At a question: enter means "I do not know", which is an answer.\n');
+    printf('\n  At a question, press enter if you do not know. That counts as an answer.\n');
     printf('  Typing "later" puts the question off until later today instead.\n');
     printf('  At a listening question, "again" plays it once more, for free.\n');
 enddefine;
@@ -9017,7 +9026,7 @@ define lp_session();
                 for i in lp_plan() do
                     n + 1 -> n;
                     quitif(n > 12);
-                    printf('  %p  %p  (belief %p)\n',
+                    printf('  %p  %p  (score %p)\n',
                            [% lp_any_form(i), lp_kind(i), lp_bel(i, lp_primary(i)) %]);
                 endfor;
                 printf('  ... %p ready in all\n', [% length(lp_plan()) %]);
@@ -9041,9 +9050,7 @@ define lp_session();
                     ;;; answer was, so asking it again now would be a free
                     ;;; mark for anything got wrong.
                     lp_requeue(retaken);
-                    printf('  Taken back, and nothing recorded.  I will ask it\n');
-                    printf('  again shortly -- not now, because you have just\n');
-                    printf('  seen the answer.\n');
+                    printf('  Undone. You will see it again soon.\n');
                 else
                     printf('  Nothing to take back.\n');
                 endif;

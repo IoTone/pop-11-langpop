@@ -174,8 +174,8 @@ define lp_goal_check();
     if lp_goal_min and not(lp_goal_said)
     and lp_elapsed_ms() >= lp_goal_min * 60000 then
         true -> lp_goal_said;
-        printf('\n  (%p minutes -- that is the sitting the schedule asked for.'
-               <> '  Stopping here is fine; so is carrying on.)\n',
+        printf('\n  (%p minutes: today\'s suggested time is done.'
+               <> ' You can stop or carry on.)\n',
                [% lp_goal_min %]);
     endif;
 enddefine;
@@ -216,15 +216,15 @@ enddefine;
 define help();
     printf('\n  <enter>          the next thing to learn\n');
     printf('  :plan            what is ready now\n');
-    printf('  :why <item>      the derivation, from the graph\n');
-    printf('  :status          the exit criteria of this level, measured\n');
-    printf('  :progress        the last four weeks, a mark a day, and the trend\n');
-    printf('  :drill           practise what was slow at its latest review -- unscored\n');
-    printf('  :phrases         practise phrases for a situation, with no course to follow\n');
-    printf('  :attack [secs]   the same against the clock: answer in time or it is wrong\n');
+    printf('  :why <item>      why this item is ready\n');
+    printf('  :status          how close you are to the next level\n');
+    printf('  :progress        the last four weeks, day by day\n');
+    printf('  :drill           practise what you missed or were slow on (not scored)\n');
+    printf('  :phrases         practise phrases for one situation\n');
+    printf('  :attack [secs]   phrases against the clock; a late answer counts as wrong\n');
     printf('  :card <item>     ask the tutor to draw it\n');
-    printf('  :assign          something to do away from the keyboard\n');
-    printf('  :report <n> ok | 17/20\n');
+    printf('  :assign          homework\n');
+    printf('  :report <n> ok | 17/20   homework done, or its score\n');
     printf('  :goal [name]     what you are learning for; on its own, lists the choices\n');
     printf('  :time            how long this sitting has run\n');
     printf('  :quit            close the session and stop\n');
@@ -281,7 +281,7 @@ define ask_one_of(practice) -> (done, total);
     if p(ans, 'correct') then
         printf('  %p\n', [% p(ans, 'reply') %]);
     elseif p(ans, 'mistook_form') then
-        printf('  %p  That is %p -- the two are confused constantly.\n',
+        printf('  %p  That is %p. The two are often confused.\n',
                [% p(ans, 'reply'), p(ans, 'mistook_form') %]);
     else
         printf('  %p  It is %p.\n', [% p(ans, 'reply'), p(ans, 'expected') %]);
@@ -309,7 +309,7 @@ enddefine;
 define do_drill(arg);
     lvars arg, n = strnumber(arg), i = 0, d, r;
     printf('\n  Practice on what was slow or missed at its latest review.\n');
-    printf('  Nothing here is scored -- it is for getting quicker.\n');
+    printf('  Not scored. This is to get faster.\n');
     repeat
         ask_one_of(true) -> (d, r);
         quitunless(d);
@@ -317,7 +317,7 @@ define do_drill(arg);
         quitif(i >= (n or r));
     endrepeat;
     if i > 0 then
-        printf('\n  %p practised.  Their reviews are what count.\n', [^i]);
+        printf('\n  %p practised. Your next reviews are what count.\n', [^i]);
     endif;
 enddefine;
 
@@ -426,9 +426,9 @@ define show_round(r);
                 printf('    %p   %p\n', [% p(m, 'text'), p(m, 'gloss') %]);
             endif;
         endfor;
-        printf('  Run it again: those come first.\n');
+        printf('  Play again and these come first.\n');
     elseif p(r, 'suggest_limit_ms') then
-        printf('  All in time.  Try :attack %p.\n', [% p(r, 'suggest_limit_ms') div 1000 %]);
+        printf('  All answered in time. Try :attack %p.\n', [% p(r, 'suggest_limit_ms') div 1000 %]);
     endif;
 enddefine;
 
@@ -462,7 +462,7 @@ define do_phrases(arg, timed);
     if limit then
         printf('  %p seconds for each.  No answer in time is wrong.\n', [% limit div 1000 %]);
     endif;
-    printf('  Nothing here changes your level or your reviews.\n');
+    printf('  This does not change your level or your reviews.\n');
     repeat
         rpc('langpop/phrases.next', jsonrpc_obj([% 'session_id', lp_sid %])) -> q;
         returnunless(q);
@@ -513,12 +513,22 @@ define do_phrases(arg, timed);
     endrepeat;
 enddefine;
 
+;;; How an item is known, as a learner would say it.
+define channel_name(ch) -> s;
+    lvars ch, s;
+    ch sys_>< '' -> ch;
+    if ch = 'read' then 'reading'
+    elseif ch = 'hear' then 'listening'
+    elseif ch = 'speak' then 'speaking'
+    else 'score' endif -> s;
+enddefine;
+
 define show_plan();
     lvars pl = rpc('langpop/plan', jsonrpc_obj([% 'session_id', lp_sid %])), it;
     returnunless(pl);
     printf('\n');
     for it in_vector (p(pl, 'items') or {}) do
-        printf('  %p  %p  (belief %p)\n',
+        printf('  %p  %p  (score %p)\n',
                [% p(it, 'form'), p(it, 'kind'), p(it, 'belief') %]);
     endfor;
     printf('  ... %p ready in all\n', [% p(pl, 'ready_count') %]);
@@ -539,7 +549,7 @@ define show_card(item);
     printf('\n  %p  (%p x %p %p)\n',
            [% path, p(c, 'width'), p(c, 'height'), p(c, 'format') %]);
     unless sys_file_exists(path) then
-        printf('  The tutor drew it on its own machine; I cannot reach it.\n');
+        printf('  The card is on the tutor\'s computer, not this one.\n');
         return;
     endunless;
     for opener in ['/usr/bin/open' '/usr/bin/xdg-open' '/usr/bin/see'] do
@@ -563,8 +573,8 @@ define show_why(item);
                [% if p(pre, 'known') then 'known  ' else 'missing' endif,
                   p(pre, 'item') %]);
     endfor;
-    printf('    belief %p on channel %p (mastery is %p)\n',
-           [% p(w, 'belief'), p(w, 'channel'), p(w, 'mastery_threshold') %]);
+    printf('    %p: %p (learnt at %p)\n',
+           [% channel_name(p(w, 'channel')), p(w, 'belief'), p(w, 'mastery_threshold') %]);
 enddefine;
 
 ;;; The plain name a server gives a criterion, or its term from an
@@ -584,7 +594,7 @@ define show_status();
         printf('    learning for: %p%p\n',
                [% p(st, 'goal'),
                   if p(st, 'goal_assumed') == true
-                  then ' (a guess -- :goal tells me)' else '' endif %]);
+                  then ' (a guess; set it with :goal)' else '' endif %]);
     endif;
     ;;; plain names from an engine that sends them, else the internal ones
     if datalength(p(st, 'outside_goal') or {}) > 0 then
@@ -623,7 +633,7 @@ define show_status();
         nextunless(datalength(p(c, 'to_work_on') or {}) > 0
                    or (p(c, 'not_reviewed') or 0) > 0);
         unless said then
-            printf('\n    To work on (slow or missed last time) -- :drill practises them:\n');
+            printf('\n    To work on (missed or slow last time). :drill practises them:\n');
             true -> said;
         endunless;
         printf('      %p: ', [% lp_c_says(c) %]);
@@ -656,7 +666,7 @@ define show_status();
     ;;; rather than by accident.
     lvars soon = p(st, 'next_review_in');
     if (p(st, 'reviews_due') or 0) == 0 and isinteger(soon) and soon > 0 then
-        printf('    nothing owed today -- the next review comes round in %p day(s)\n',
+        printf('    no reviews due today; the next is in %p day(s)\n',
                [% max(1, round(soon / 86400000)) %]);
     endif;
     ;;; The month as it has actually gone, and a schedule only when the
@@ -664,7 +674,7 @@ define show_status();
     ;;; up, and so does this.
     lvars cy = p(st, 'consistency'), ad;
     if cy then
-        printf('    %p of the last %p days had some study in them\n',
+        printf('    you studied on %p of the last %p days\n',
                [% p(cy, 'days_worked'), p(cy, 'days_elapsed') %]);
         p(cy, 'advice') -> ad;
         if ad then
@@ -746,7 +756,7 @@ define do_report(arg);
                        'outcome', if outcome = '' then 'ok' else outcome endif %]))
         -> r;
     returnunless(r);
-    printf('  Recorded as tier %p evidence.  %p\n', [% p(r, 'tier'), p(r, 'note') %]);
+    printf('  Saved.  %p\n', [% p(r, 'note') %]);
 enddefine;
 
 ;;; --------------------------------------------------------------- main
