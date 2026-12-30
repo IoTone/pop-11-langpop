@@ -100,7 +100,7 @@ lvars said = cli_say(lp_goal_check);
 check_true('the sitting the schedule asked for is announced',
            issubstring('3 minutes', said) /== false);
 check_true('and it says stopping is allowed, which is the point of saying it',
-           issubstring('Stopping here is fine', said) /== false);
+           issubstring('You can stop', said) /== false);
 
 ;;; ONCE.  A nudge on every answer for the rest of the sitting is a nag,
 ;;; and is telling the student something they were just told.

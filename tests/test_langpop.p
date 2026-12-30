@@ -3215,7 +3215,7 @@ lvars nudge = sit_say(lp_sit_check);
 check_true('an hour is past ten minutes, so it is said',
            issubstring('10 minutes', nudge) /== false);
 check_true('with the permission that is the point of saying it',
-           issubstring('Stopping here is fine', nudge) /== false);
+           issubstring('You can stop', nudge) /== false);
 check('and said once', sit_say(lp_sit_check), '');
 
 ;;; :time itself.  lp_asked_n is the engine's own count of questions
